@@ -1,5 +1,5 @@
 'use client';
-/* Weekend getaways client parts (legacy weekend.js): trip cards with the next departure date, the distance /
+/* Weekend getaways client parts (legacy weekend.js): trip cards with the next departure date (first open fixed departure, else the coming weekend), the distance /
    vibe filters (weekendInit) and the "next weekend" dates.
    Dates: the server passes its first Friday ("Y-M-D") so the first render matches; after mount the browser's
    own date replaces it (the original computed these in the browser). */
@@ -36,7 +36,7 @@ export function UpcomingWeekends({ fri: initial }) {
 
 function BookLink({ p, CONFIG }) {
   if (p.blocked) return <EnquireButton className="btn btn-o btn-sm" subject={`${p.title} — availability`} CONFIG={CONFIG}>Enquire</EnquireButton>;
-  return <Link className="btn btn-o btn-sm" href={PATHS.book(p.id)}>Book</Link>;
+  return <Link className="btn btn-o btn-sm" href={p.next ? `${PATHS.book(p.id)}?d=${encodeURIComponent(p.next.id)}` : PATHS.book(p.id)}>Book</Link>;
 }
 
 /* weekend trip card (legacy wkCard) */
@@ -48,7 +48,7 @@ export function WkCard({ p, fri, hidden, CONFIG }) {
         <span className="wkc-dist"><b className="num">{w.km} km</b><small>~{w.hrs} h {/Volvo|Overnight/.test(w.mode) ? 'overnight' : 'drive'}</small></span></Link>
       <HeartButton id={p.id} />
       <div className="wkc-b"><span className="wkc-v">{WKV[w.vibe]} · {w.mode}</span><h3><Link href={href}>{p.title}</Link></h3>
-        <ul className="wkc-sch"><li>{I.car}<span>Leaves <b>{w.leave}</b></span></li><li>{I.clock}<span>Back <b>{w.back}</b></span></li><li>{I.cal}<span>Next: <b>{fmtD(w.leave.startsWith('Fri') ? fri : sat(fri))}</b></span></li></ul>
+        <ul className="wkc-sch"><li>{I.car}<span>Leaves <b>{w.leave}</b></span></li><li>{I.clock}<span>Back <b>{w.back}</b></span></li><li>{I.cal}<span>Next: <b>{fmtD(p.next ? fromYmd(p.next.date) : w.leave.startsWith('Fri') ? fri : sat(fri))}</b></span></li></ul>
         <div className="wkc-f"><span><small>From</small><b className="price">{inr(p.price)}</b><small>per person</small></span><BookLink p={p} CONFIG={CONFIG} /></div></div></article>
   );
 }

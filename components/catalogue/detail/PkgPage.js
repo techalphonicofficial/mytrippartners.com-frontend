@@ -12,6 +12,7 @@ import { EnquireButton } from '@/components/ui/LeadForm';
 import { SeoExtra } from '@/components/seo/Seo';
 import DestReelBlock from '@/components/media/DestReelBlock';
 import PartnerPkgBox from '@/components/partner/PartnerPkgBox';
+import PkgDepartures from '@/components/booking/PkgDepartures';
 import { galOf, faqD, inclusions, exclusions, similarPkgs } from '@/lib/catalogue/detail';
 import { DetailHero, QuickInfo, RouteViz, DayList, StaysBox, PriceTable, GoodToKnow, Checks } from './Blocks';
 import { JumpTabs, Estimator, PrintButton, CmpWideButton, RecordView } from './DetailClient';
@@ -27,6 +28,7 @@ function BookLink({ S, p, children }) {
 export default function PkgPage({ S, p, ov }) {
   const d = S.D(p.dest), intl = d.type === 'intl', C = S.CONFIG;
   const sim = similarPkgs(S, p), gal = [...new Set([p.img, ...d.gal])];
+  const deps = S.blocked.has(p.id) ? [] : S.DEPS.filter(x => x.pkg === p.id), advPct = (C.booking || {}).advancePct || 20;
   return (
     <>
       <RecordView id={p.id} />
@@ -41,13 +43,14 @@ export default function PkgPage({ S, p, ov }) {
           <JumpTabs href={PATHS.pkg(p.id)} tabs={TABS} />
           <div style={{ display: 'grid', gap: '22px' }}>
             <div className="box prose" id="ov"><h2>Overview</h2><p>{d.about}</p><p>{`This ${p.n}-night package covers ${p.route}. Hotels, vehicle type and activities can be changed to suit your budget and pace.`}</p><RouteViz p={p} /><h3 style={{ marginTop: '18px' }}>Highlights</h3><Checks items={d.hl.slice(0, 6)} className="checks two" /></div>
+            {deps.length ? <PkgDepartures pkg={p.id} deps={deps} /> : null}
             <DestReelBlock S={S} destId={p.dest} />
             <DayList p={p} d={d} />
             <StaysBox p={p} />
             <PriceTable p={p} d={d} />
             <div className="box" id="inc"><div className="grid g2"><div><h3>Inclusions</h3><Checks items={inclusions(p, intl)} /></div><div><h3>Exclusions</h3><Checks items={exclusions(intl)} className="checks x" icon={I.xmark} /></div></div></div>
             <GoodToKnow p={p} d={d} />
-            <div className="box" id="pol"><h2>Payment &amp; cancellation</h2><div style={{ overflowX: 'auto' }}><table className="pol"><thead><tr><th>When</th><th>Payment / charge</th></tr></thead><tbody><tr><td>At booking</td><td>25% advance to confirm</td></tr><tr><td>21 days before departure</td><td>Balance payment due</td></tr><tr><td>Cancel 30+ days before</td><td>25% of package cost</td></tr><tr><td>Cancel 15–29 days before</td><td>50% of package cost</td></tr><tr><td>Cancel 7–14 days before</td><td>75% of package cost</td></tr><tr><td>Cancel within 7 days / no-show</td><td>100% of package cost</td></tr></tbody></table></div><p className="muted" style={{ fontSize: '13px', marginTop: '10px' }}>Standard terms. Peak-season, flight and hotel-specific conditions are shared with your quote. See <Link href={PATHS.info('cancellation')} style={{ color: 'var(--blue)' }}>full policy</Link>.</p></div>
+            <div className="box" id="pol"><h2>Payment &amp; cancellation</h2><div style={{ overflowX: 'auto' }}><table className="pol"><thead><tr><th>When</th><th>Payment / charge</th></tr></thead><tbody><tr><td>At booking</td><td>{advPct}% advance to confirm</td></tr><tr><td>21 days before departure</td><td>Balance payment due</td></tr><tr><td>Cancel 30+ days before</td><td>25% of package cost</td></tr><tr><td>Cancel 15–29 days before</td><td>50% of package cost</td></tr><tr><td>Cancel 7–14 days before</td><td>75% of package cost</td></tr><tr><td>Cancel within 7 days / no-show</td><td>100% of package cost</td></tr></tbody></table></div><p className="muted" style={{ fontSize: '13px', marginTop: '10px' }}>Standard terms. Peak-season, flight and hotel-specific conditions are shared with your quote. See <Link href={PATHS.info('cancellation')} style={{ color: 'var(--blue)' }}>full policy</Link>.</p></div>
             <div className="box faq" id="pfaq"><h2>FAQs</h2>{faqD(d).slice(0, 4).map(([q, a], i) => <details key={i}><summary>{q}</summary><p>{a}</p></details>)}<details><summary>Is the price per person?</summary><p>Yes, the starting price is per person on twin sharing in standard hotels. Final price depends on travel dates, hotel category and group size.</p></details></div>
             {sim.length ? <div><h2 style={{ fontSize: '26px', marginBottom: '16px' }}>You may also like</h2><div className="grid g3">{sim.map(x => <PkgCard key={x.id} p={x} />)}</div></div> : null}
           </div>
