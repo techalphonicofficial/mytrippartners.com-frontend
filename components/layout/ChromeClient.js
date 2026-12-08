@@ -9,6 +9,7 @@ import { useSite } from '@/lib/client/hooks';
 import { hashToPath, VIEW_PATHS as V } from '@/lib/routes';
 import { ThemeButton } from './HeaderClient';
 import { PlanButton, OpenButton } from '@/components/ui/buttons';
+import { useMe, logout } from '@/lib/client/account';
 
 /* <div class="drawer [on]" id="drawer"><div class="scrim"/><div class="panel">…</div></div> */
 export function DrawerShell({ children }) {
@@ -24,7 +25,12 @@ export function DrawerShell({ children }) {
 }
 export function DrawerCloseButton() { const ui = useUI(); return <button aria-label="Close menu" onClick={() => ui.drawer.setOpen(false)}>×</button>; }
 export function ThemeDrawerButton() { return <ThemeButton className="d-link d-theme" />; }
-export function LoginButton({ className, children }) { const ui = useUI(); return <button type="button" className={className} data-login onClick={() => ui.open('login')}>{children}</button>; }
+/* opens the OTP login; once logged in it becomes a Log out button */
+export function LoginButton({ className, children }) {
+  const ui = useUI(), { customer } = useMe();
+  if (customer) return <button type="button" className={className} onClick={() => logout().then(() => ui.toast('You are logged out'), e => ui.toast(e.message))}>Log out</button>;
+  return <button type="button" className={className} data-login onClick={() => ui.open('login')}>{children}</button>;
+}
 
 /* drawer accordion: <div class="acc [on]"><button>title ⌄</button><div>…</div></div> */
 export function DrawerAcc({ title, children }) {

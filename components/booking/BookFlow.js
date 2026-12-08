@@ -15,6 +15,7 @@ import { PATHS, VIEW_PATHS } from '@/lib/routes';
 import { DB, refNo } from '@/lib/client/storage';
 import { get, post, send } from '@/lib/client/api';
 import { useMounted } from '@/lib/client/hooks';
+import { useMe } from '@/lib/client/account';
 import { addonList, bkCalc, bkValidate, couponCheck, newBooking, minDeparture, CITIES, HOTELS, HOTEL_LABEL, PAY_METHODS, LIMITS, SHARING, SHARING_LABEL } from '@/lib/booking/calc';
 import StatusTrack from './StatusTrack';
 
@@ -77,6 +78,12 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
   const mounted = useMounted();
   const addons = useMemo(() => addonList(intl), [intl]);
   useEffect(() => { if (!done) saved = s; }, [s, done]);
+  /* logged-in customer: fill empty contact fields from the account (the booking then shows in their My Trips) */
+  const { customer } = useMe();
+  useEffect(() => {
+    if (!customer) return;
+    setS(v => ({ ...v, name: v.name || customer.name || '', phone: v.phone || customer.phone || '', email: v.email || customer.email || '' }));
+  }, [customer]);
 
   /* live departures (seats left); ?d=<id> from a departure link preselects it */
   const refresh = () => get('/departures?pkg=' + encodeURIComponent(p.id)).then(r => { const ds = Array.isArray(r) ? r : []; setList(ds); setLive(true); return ds; }).catch(() => null);

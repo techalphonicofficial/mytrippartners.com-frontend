@@ -2609,5 +2609,9 @@ a.chipx:hover{background:var(--blue);color:var(--c-white)}
 /* departure status chips (booking: fixed departures) */
 .stat.warn{color:var(--orange-ink);background:var(--orange-soft)}
 .stat.off{color:var(--muted);background:var(--surface-2)}
+/* OTP login (LoginFeature) */
+.otp-in{font-size:24px!important;letter-spacing:.45em;text-align:center;font-weight:700}
+.otp-test{margin:0;padding:10px 12px;border-radius:10px;background:var(--orange-soft);color:var(--orange-ink);font-size:13px}
+:root[data-theme="dark"] .otp-test{background:var(--orange-soft)}
 :root[data-theme="dark"] .stat.warn{background:var(--orange-soft)}:root[data-theme="dark"] .stat.off{background:var(--surface-2)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stat.warn{background:var(--orange-soft)}:root:not([data-theme="light"]) .stat.off{background:var(--surface-2)}}

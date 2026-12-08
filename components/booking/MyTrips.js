@@ -13,7 +13,8 @@ import { PkgCard, SecHead } from '@/components/ui/cards';
 import { RailNav } from '@/components/ui/buttons';
 import { EmptyState } from '@/components/ui/boxes';
 import { LoginButton } from '@/components/layout/ChromeClient';
-import { payCalc } from '@/lib/booking/calc';
+import { payCalc, SHARING_LABEL } from '@/lib/booking/calc';
+import { useMe, syncTrips } from '@/lib/client/account';
 import { tripsSync, proofsSync } from '@/lib/booking/device';
 import StatusTrack from './StatusTrack';
 
@@ -39,7 +40,8 @@ function PayStatus({ b }) {
 
 /* pkgs: { id → { id, title, img, n, price, route, tag } }; CONFIG: { whatsapp } */
 export default function MyTrips({ pkgs, CONFIG }) {
-  const db = useDeviceDB(), wlIds = useWishlist(), rvIds = useRecent(), mounted = useMounted();
+  const db = useDeviceDB(), wlIds = useWishlist(), rvIds = useRecent(), mounted = useMounted(), { ready, customer } = useMe();
+  const [sync, setSync] = useState(''); /* '' | 'busy' | 'ok' | 'fail' */
   const [tab, setTab] = useState('bookings');
   const [ps, setPs] = useState(EMPTY_PS);
   const P = id => pkgs[id];
@@ -49,6 +51,13 @@ export default function MyTrips({ pkgs, CONFIG }) {
     const hasPkg = id => !!pkgs[id];
     tripsSync(); proofsSync(hasPkg);
   }, [pkgs]);
+  /* logged in: copy the account's bookings and enquiries to this device (then the usual live status sync runs) */
+  useEffect(() => {
+    if (!customer) { setSync(''); return; }
+    let off = false; setSync('busy');
+    syncTrips().then(() => { if (!off) { setSync('ok'); proofsSync(id => !!pkgs[id]); } }, () => { if (!off) setSync('fail'); });
+    return () => { off = true; };
+  }, [customer, pkgs]);
   const pick = k => { lastTab = k; setTab(k); };
 
   const wl = wlIds.map(P).filter(Boolean), rv = rvIds.map(P).filter(Boolean);
@@ -58,7 +67,7 @@ export default function MyTrips({ pkgs, CONFIG }) {
     const p = P(b.pkg) || { id: b.pkg, title: b.pkgTitle || b.pkg, img: 'group-lake' };
     return (
       <div className="trip" key={b.ref}><img src={img(p.img)} alt="" decoding="async" /><div className="trip-b"><div className="trip-h"><b>{p.title}</b><span className="refno">{b.ref}</span>{mounted ? <DaysToGo b={b} /> : null}</div>
-        <small className="muted">{fmtDate(b.date)} · from {b.from} · {b.ad}A{b.ch ? ` ${b.ch}C` : ''}{b.inf ? ` ${b.inf}I` : ''} · Total {inr(b.total)}</small><StatusTrack n={b.status} /><PayStatus b={b} />
+        <small className="muted">{fmtDate(b.date)} · {b.dep && b.sharing ? SHARING_LABEL[b.sharing] || b.sharing : `from ${b.from}`} · {b.ad}A{b.ch ? ` ${b.ch}C` : ''}{b.inf ? ` ${b.inf}I` : ''} · Total {inr(b.total)}</small><StatusTrack n={b.status} /><PayStatus b={b} />
         <div className="trip-a"><Link className="btn btn-ghost btn-sm" href={PATHS.pkg(p.id)}>View package</Link><a className="btn btn-wa btn-sm" href={waLink(CONFIG, `Hi TripPartner, status of my booking ${b.ref}?`)} target="_blank" rel="noopener">{I.wa} Ask for update</a></div></div></div>
     );
   }) : <EmptyState h="No bookings yet" p="Pick a package and tap Book Now." href={VIEW_PATHS.packages} btn="Browse packages" />;
@@ -75,7 +84,7 @@ export default function MyTrips({ pkgs, CONFIG }) {
 
   return (
     <>
-      <section className="acct-hero"><div className="wrap"><div className="acct-id"><span className="ico-me big">tp</span><div><h1>My Trips</h1><p>{ps.me ? `Hi ${ps.me.name}! ` : ''}Bookings, enquiries and saved trips on this device.</p></div><LoginButton className="btn btn-o">Login / Sign up</LoginButton><Link className="btn btn-ghost py-acct" href={VIEW_PATHS.pay}>{I.wallet} Make a payment</Link></div>
+      <section className="acct-hero"><div className="wrap"><div className="acct-id"><span className="ico-me big">tp</span><div><h1>My Trips</h1><p>{customer ? <>{customer.name ? `Hi ${customer.name.split(' ')[0]}! ` : ''}Bookings and enquiries made with {customer.phone ? `+91 ${customer.phone}` : customer.email}, plus anything saved on this device.{sync === 'busy' ? ' Syncing…' : sync === 'fail' ? ' Could not sync just now — showing what is on this device.' : ''}</> : <>{ps.me ? `Hi ${ps.me.name}! ` : ''}Bookings, enquiries and saved trips on this device.{ready ? ' Log in to see bookings made on any device.' : ''}</>}</p></div><LoginButton className="btn btn-o">Login / Sign up</LoginButton><Link className="btn btn-ghost py-acct" href={VIEW_PATHS.pay}>{I.wallet} Make a payment</Link></div>
         <div className="acct-tabs" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={k === tab ? 'true' : 'false'} onClick={() => pick(k)}>{l}{n ? <> <span>{n}</span></> : null}</button>)}</div></div></section>
       <section className="sec-tight"><div className="wrap">{content}{rv.length && tab !== 'wishlist' ? <div style={{ marginTop: '34px' }}><SecHead h="Recently viewed" right={<RailNav id="r-arv" />} /><div className="rail" id="r-arv" style={{ '--cw': '260px' }}>{rv.map(p => <PkgCard key={p.id} p={p} />)}</div></div> : null}</div></section>
     </>
