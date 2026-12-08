@@ -13,8 +13,7 @@ import { PATHS, VIEW_PATHS } from '@/lib/routes';
 import { useUI } from '@/components/providers/UIProvider';
 import { useMe } from '@/lib/client/account';
 import { partnerApi } from '@/lib/client/partner';
-import { fileToJpeg } from '@/lib/partner/state';
-import { readProof } from '@/lib/booking/files';
+import { fileToJpeg, readProof } from '@/lib/booking/files';
 import { LoginButton } from '@/components/layout/ChromeClient';
 
 const GENDER = { female: 'Woman', male: 'Man', other: 'Other' };

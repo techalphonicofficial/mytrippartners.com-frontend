@@ -41,7 +41,7 @@ export default async function FestivePage() {
         <div className="grid g3">
           <div className="box"><h3>Book early, save more</h3><p className="muted" style={{ fontSize: '14px' }}>Flights and hotels for 24–31 December sell out fast and get costlier every week. Lock your trip with a 25% advance; early-bird prices apply till 31 October.*</p></div>
           <div className="box"><h3>Office &amp; group parties</h3><p className="muted" style={{ fontSize: '14px' }}>Planning a team New Year trip or a family reunion? Get a private departure, group rates and a trip captain.</p><EnquireButton className="btn btn-o" style={{ marginTop: '12px', width: '100%' }} subject="Christmas / New Year group trip" CONFIG={C}>Get group quote</EnquireButton></div>
-          <div className="box"><h3>Travelling solo?</h3><p className="muted" style={{ fontSize: '14px' }}>Join a group departure or find a verified Travel Partner for the holidays — share a room only if you both agree.</p><Link className="btn btn-b" style={{ marginTop: '12px', width: '100%' }} href={VIEW_PATHS.partner}>Find a travel partner</Link></div>
+          <div className="box"><h3>Travelling solo?</h3><p className="muted" style={{ fontSize: '14px' }}>Join a group departure and find a travel partner on the same trip — you share a room only if you both agree.</p><Link className="btn btn-b" style={{ marginTop: '12px', width: '100%' }} href={VIEW_PATHS['partner-trips']}>Find a travel partner</Link></div>
         </div>
         <div className="box faq"><h2>Christmas &amp; New Year FAQs</h2>{FAQ.map(([q, a], i) => <details key={i} open={i < 2}><summary>{q}</summary><p>{a}</p></details>)}</div>
       </div></section>

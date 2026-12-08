@@ -10,7 +10,7 @@ import { I } from '@/components/icons';
 import { img, inr, dname, waLink } from '@/lib/format';
 import { PATHS, hashToPath } from '@/lib/routes';
 
-const PAGES = [['Home', 'home'], ['All packages', 'packages'], ['Deals & offers', 'deals'], ['Christmas & New Year packages', 'christmas-new-year'], ['Weekend getaways from Delhi', 'weekend'], ['Group departures calendar', 'departures'], ['Visa guide', 'visa'], ['Travel Partner — find a partner', 'partner'], ['Travel Partner requests', 'partner-requests'], ['My Trips & bookings', 'account'], ['Wishlist', 'wishlist'], ['Compare packages', 'compare'], ['TripPartner TV — reels', 'videos'], ['Travel guides', 'guides'], ['Holiday themes', 'themes'], ['India holidays', 'india'], ['International holidays', 'international'], ['FAQs', 'faq'], ['About us', 'about'], ['Contact us', 'contact'], ['Cancellation policy', 'cancellation']];
+const PAGES = [['Home', 'home'], ['All packages', 'packages'], ['Deals & offers', 'deals'], ['Christmas & New Year packages', 'christmas-new-year'], ['Weekend getaways from Delhi', 'weekend'], ['Group departures calendar', 'departures'], ['Visa guide', 'visa'], ['Partner Trips — find a travel partner', 'partner-trips'], ['My Trips & bookings', 'account'], ['Wishlist', 'wishlist'], ['Compare packages', 'compare'], ['TripPartner TV — reels', 'videos'], ['Travel guides', 'guides'], ['Holiday themes', 'themes'], ['India holidays', 'india'], ['International holidays', 'international'], ['FAQs', 'faq'], ['About us', 'about'], ['Contact us', 'contact'], ['Cancellation policy', 'cancellation']];
 
 /* legacy qfItems(): actions get `run` names, everything else an `h` URL */
 function buildItems(S) {

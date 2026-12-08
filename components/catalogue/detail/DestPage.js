@@ -4,7 +4,6 @@ import { PkgCard, TallDest } from '@/components/ui/cards';
 import { MonthCal, EnquiryBox, HelpBox } from '@/components/ui/boxes';
 import { SeoExtra } from '@/components/seo/Seo';
 import DestReelBlock from '@/components/media/DestReelBlock';
-import PartnerPkgBox from '@/components/partner/PartnerPkgBox';
 import { galOf, faqD } from '@/lib/catalogue/detail';
 import { DetailHero, DestCrumb, TtdCards, ReachBox, RelatedGuides, Checks } from './Blocks';
 
@@ -28,7 +27,7 @@ export default function DestPage({ S, d, ov }) {
           <div className="box faq"><h2>{n} travel FAQs</h2>{faqD(d).map(([q, a], i) => <details open={i === 0} key={i}><summary>{q}</summary><p>{a}</p></details>)}</div>
           {sameRegion.length ? <div><h2 style={{ fontSize: '26px', marginBottom: '16px' }}>{`More in ${d.region}${d.type === 'india' ? ' India' : ''}`}</h2><div className="rail" style={{ '--cw': '190px' }}>{sameRegion.map(x => <TallDest key={x.id} d={x} sm />)}</div></div> : null}
         </div>
-        <aside className="side"><EnquiryBox subject={`${d.name} holiday`} CONFIG={S.CONFIG} /><PartnerPkgBox S={S} p={{ dest: d.id, id: (ps[0] || {}).id || '' }} /><RelatedGuides S={S} destId={d.id} /><HelpBox CONFIG={S.CONFIG} /></aside>
+        <aside className="side"><EnquiryBox subject={`${d.name} holiday`} CONFIG={S.CONFIG} /><RelatedGuides S={S} destId={d.id} /><HelpBox CONFIG={S.CONFIG} /></aside>
       </div></section>
     </>
   );

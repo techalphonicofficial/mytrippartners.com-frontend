@@ -11,7 +11,6 @@ import { WishlistBigButton, ShareButton } from '@/components/ui/buttons';
 import { EnquireButton } from '@/components/ui/LeadForm';
 import { SeoExtra } from '@/components/seo/Seo';
 import DestReelBlock from '@/components/media/DestReelBlock';
-import PartnerPkgBox from '@/components/partner/PartnerPkgBox';
 import PkgDepartures from '@/components/booking/PkgDepartures';
 import { galOf, faqD, inclusions, exclusions, similarPkgs } from '@/lib/catalogue/detail';
 import { DetailHero, QuickInfo, RouteViz, DayList, StaysBox, PriceTable, GoodToKnow, Checks } from './Blocks';
@@ -66,7 +65,7 @@ export default function PkgPage({ S, p, ov }) {
             <CmpWideButton id={p.id} />
             <div className="save">Use code <b>LASTMINUTE</b> on departures within 15 days</div></div>
           <Estimator price={p.price} />
-          <PartnerPkgBox S={S} p={p} />
+          
           <HelpBox CONFIG={C} />
         </aside>
       </div></section>

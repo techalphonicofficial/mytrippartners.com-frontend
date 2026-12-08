@@ -43,7 +43,7 @@ export default function PlacePage({ S, p, h1, extra }) {
         <div className="box"><h2>Places near {p.n}</h2><div className="plc-grid">{near.map(o => <PlaceCard key={o.x.id} p={o.x} S={S} extra={` · ~${o.k} km`} />)}</div></div>
         <div className="box faq" id="p-faq"><h2>{p.n} travel FAQs</h2>{faqsFor(S, p).map(([q, a], i) => <details key={i} open={i < 2}><summary>{q}</summary><p>{a}</p></details>)}</div>
         {more.length ? <div><h2 style={{ fontSize: '24px', marginBottom: '14px' }}>More places in {st.n}</h2><div className="plc-grid">{more.map(x => <PlaceCard key={x.id} p={x} S={S} />)}</div><p style={{ marginTop: '14px' }}><Link className="link-arrow" href={PATHS.state(p.s)}>All {st.n} tourist places {I.arrow}</Link></p></div> : null}
-      </div><aside className="side"><EnquiryBox subject={`${p.n} trip`} CONFIG={S.CONFIG} /><div className="box pbox"><h3>{I.users} Travelling solo?</h3><p className="muted" style={{ fontSize: '14px' }}>Find a verified travel partner for {p.n}.</p><Link className="btn btn-b" style={{ width: '100%', marginTop: '10px' }} href={VIEW_PATHS.partner}>Find a travel partner</Link></div><HelpBox CONFIG={S.CONFIG} /></aside></div></section>
+      </div><aside className="side"><EnquiryBox subject={`${p.n} trip`} CONFIG={S.CONFIG} /><div className="box pbox"><h3>{I.users} Travelling solo?</h3><p className="muted" style={{ fontSize: '14px' }}>Book a fixed-date group trip and find a travel partner on the same date.</p><Link className="btn btn-b" style={{ width: '100%', marginTop: '10px' }} href={VIEW_PATHS['partner-trips']}>Find a travel partner</Link></div><HelpBox CONFIG={S.CONFIG} /></aside></div></section>
     </>
   );
 }

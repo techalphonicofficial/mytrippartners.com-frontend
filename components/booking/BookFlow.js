@@ -224,8 +224,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
           : <><Stepper k="ad" l="Adults" sub="12+ years" v={s.ad} onStep={onStep} /><Stepper k="ch" l="Children" sub="5–11 years, with extra bed" v={s.ch} onStep={onStep} /><Stepper k="inf" l="Infants" sub="Under 5, no extra bed" v={s.inf} onStep={onStep} /></>}
         <div className="form" style={{ marginTop: '14px' }}><label>Lead traveller&apos;s full name (as on ID)<input id="bk-name" value={s.name} onChange={field('name')} autoComplete="name" /></label>
           <div className="row2"><label>Mobile number<input id="bk-phone" value={s.phone} onChange={field('phone')} inputMode="tel" autoComplete="tel" /></label><label>Email<input id="bk-email" type="email" value={s.email} onChange={field('email')} autoComplete="email" /></label></div>
-          <label>Other travellers&apos; names (optional)<textarea id="bk-names" placeholder="One name per line — you can add these later" value={s.names} onChange={field('names')}></textarea></label>
-          {dep ? null : <p className="muted" style={{ fontSize: '13px' }}>Travelling with someone new? <Link href={`${VIEW_PATHS['partner-book']}?p=${encodeURIComponent(s.pkg)}`} style={{ color: 'var(--blue)' }}>Book with a Travel Partner</Link> to split payment and choose rooms together.</p>}</div>{nav(true, 'Continue')}</>
+          <label>Other travellers&apos; names (optional)<textarea id="bk-names" placeholder="One name per line — you can add these later" value={s.names} onChange={field('names')}></textarea></label></div>{nav(true, 'Continue')}</>
     );
   } else if (s.step === 2) {
     const toggle = k => { const on = new Set(s.addons); if (on.has(k)) on.delete(k); else on.add(k); upd({ addons: addons.map(a => a[0]).filter(a => on.has(a)) }); }; /* list order, as the original read the ticked boxes */
