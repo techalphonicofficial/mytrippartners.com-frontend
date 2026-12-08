@@ -4,6 +4,8 @@
    Steps: eligible booking → advance paid → partner profile → join the pool of this departure →
    travellers on the same date (send requests) / requests for you (accept or decline) → final match → predefined chat.
    Sending and accepting show the disclaimer (final match, amounts, no contact details) and need the box ticked.
+   Safety: every traveller card has "Report / block"; the matched partner can be reported (our team can end the match).
+   Cards show "ID verified" (checked by our team) and the star average from past partners.
    ===================================================================== */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -13,6 +15,7 @@ import { PATHS, VIEW_PATHS } from '@/lib/routes';
 import { useUI } from '@/components/providers/UIProvider';
 import { useMe } from '@/lib/client/account';
 import { partnerApi } from '@/lib/client/partner';
+import { payOptions, payOnline } from '@/lib/client/pay';
 import { fileToJpeg, readProof } from '@/lib/booking/files';
 import { LoginButton } from '@/components/layout/ChromeClient';
 
@@ -30,6 +33,7 @@ function Person({ m, children, compact }) {
     <article className="tp-card">
       <div className="tp-top">{m.photo ? <img className="tp-av" src={m.photo} alt="" /> : <span className="tp-av tp-av-x">{(m.firstName || '?').charAt(0)}</span>}
         <div><b className="tp-name">{m.firstName}{m.age ? `, ${m.age}` : ''}</b><small className="muted">{[GENDER[m.gender], m.city].filter(Boolean).join(' · ')}</small>
+          <span className="tp-badges">{m.verified ? <span className="tp-ver" title="Our team checked this traveller’s government ID">{I.shield || I.tick} ID verified</span> : null}{m.rating ? <span className="tp-rate" title={`Average from ${m.rating.n} past travel partner${m.rating.n === 1 ? '' : 's'}`}>★ {m.rating.avg} <small>({m.rating.n})</small></span> : null}</span>
           {m.compatible ? <span className="stat" style={{ marginTop: '4px' }}>Matches your preferences</span> : null}</div></div>
       {compact ? null : <>
         {m.bio ? <p className="tp-bio">{m.bio}</p> : null}
@@ -45,6 +49,59 @@ function Person({ m, children, compact }) {
 }
 
 /* ---------- disclaimer: send a request ---------- */
+/* nobody else is open on this date: either you are the first, or everyone else has already paired up */
+function Alone({ d }) {
+  const pairs = (d.date && d.date.matchedPairs) || 0;
+  const closed = [...d.sent, ...d.received].filter(r => r.status === 'Expired' && /another traveller|One of you found a partner/.test(r.reason || ''));
+  const names = [...new Set(closed.map(r => r.person && r.person.firstName).filter(Boolean))];
+  if (!pairs) return <div className="empty">You are the first one open for a partner on this date. Travellers who book this date will see your profile, and we email you as soon as someone opens for a partner or sends you a request.</div>;
+  return (
+    <div className="box" style={{ display: 'grid', gap: '10px' }}>
+      <h3 style={{ margin: 0 }}>Everyone else on this date has a partner right now</h3>
+      <p style={{ margin: 0 }}><b className="num">{pairs}</b> {pairs === 1 ? 'pair has' : 'pairs have'} already matched on {fmtDate(d.booking.date)}, so nobody is free to send a request to at the moment.
+        {names.length ? <> Your request with <b>{names.join(', ')}</b> closed because {names.length === 1 ? 'they' : 'they each'} matched with another traveller.</> : null}</p>
+      <ul className="checks" style={{ margin: 0 }}>
+        <li>{I.clock}<span><b>You stay open for a partner.</b> When a new traveller books this date and opens for a partner, they show up here and we email you straight away.</span></li>
+        <li>{I.users || I.tick}<span>Know someone who would join? Share the trip with them — a friend who books this date can match with you.</span></li>
+        <li>{I.tick}<span>Your seat is safe either way. If no partner joins, you travel as booked and share a room only with travellers of the same gender, assigned by our team.</span></li>
+      </ul>
+    </div>
+  );
+}
+
+/* ---------- report / block ---------- */
+/* target: { pool } (traveller on my date / request) or { match } (my partner) */
+function ReportForm({ person, target, reasons, onDone }) {
+  const ui = useUI(), matched = !!target.match;
+  const [reason, setReason] = useState(''), [note, setNote] = useState(''), [block, setBlock] = useState(!matched), [endAsk, setEndAsk] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!reason && !block) return setErr('Choose what happened.');
+    if (reason === 'other' && !note.trim()) return setErr('Tell us briefly what happened.');
+    setBusy(true); setErr('');
+    try {
+      await partnerApi.report({ ...target, reason, note, block, endAsk });
+      ui.closeModal();
+      ui.toast(reason ? (block ? `Reported and blocked ${person.firstName}. Our team will look into it.` : 'Thank you — our team will look into it.') : `${person.firstName} is blocked`);
+      onDone();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="form">
+      <Person m={person} compact />
+      <p className="pl-l" style={{ margin: '4px 0 0' }}>What happened?{!matched ? ' (optional if you only want to block)' : ''}</p>
+      <div className="ropts">{Object.entries(reasons || {}).map(([k, l]) => <label className="ropt" key={k}><input type="radio" name="tp-rep" checked={reason === k} onChange={() => { setReason(k); setErr(''); }} /><span><b>{l}</b></span></label>)}</div>
+      <label>Tell our team more (private)<textarea value={note} onChange={e => { setNote(e.target.value); setErr(''); }} maxLength={600} rows={3} placeholder="What was said or done, and when. Only our team reads this."></textarea></label>
+      {matched
+        ? <label className="chk"><input type="checkbox" checked={endAsk} onChange={e => setEndAsk(e.target.checked)} /> I do not want to travel with {person.firstName} — please ask the team to end our match.</label>
+        : <label className="chk"><input type="checkbox" checked={block} onChange={e => { setBlock(e.target.checked); setErr(''); }} /> Block {person.firstName}: you will not see each other on Trip Partner and cannot send requests to each other.</label>}
+      <p className="muted" style={{ margin: 0, fontSize: '13px' }}>{person.firstName} is not told who reported them. In an emergency during the trip, call the Trip Captain or our helpline straight away.</p>
+      <p className="err" aria-live="polite">{err}</p>
+      <button type="button" className="btn btn-o" disabled={busy} onClick={go}>{busy ? 'Sending…' : reason || matched ? 'Send report' : 'Block'}</button>
+    </div>
+  );
+}
+const reportBtn = (ui, person, target, reasons, onDone) => <button type="button" className="tp-report" onClick={() => ui.openModal(<ReportForm person={person} target={target} reasons={reasons} onDone={onDone} />, `Report or block ${person.firstName}`, 'Private — only our team sees it')}>Report / block</button>;
+
 function SendRequest({ refNo, m, onDone }) {
   const ui = useUI();
   const [mode, setMode] = useState('each'), [q, setQ] = useState(null), [ok, setOk] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
@@ -60,7 +117,7 @@ function SendRequest({ refNo, m, onDone }) {
       <p className="pl-l" style={{ margin: '4px 0 0' }}>Remaining balance</p>
       <div className="ropts">
         <label className="ropt"><input type="radio" name="tp-pay" checked={mode === 'each'} onChange={() => setMode('each')} /><span><b>Each pays their own</b><small>You pay your balance{q ? ` (${inr(q.myBalance)})` : ''}; {m.firstName} pays theirs.</small></span></label>
-        <label className="ropt"><input type="radio" name="tp-pay" checked={mode === 'both'} onChange={() => setMode('both')} /><span><b>I will pay for both</b><small>{q ? `Your balance ${inr(q.myBalance)} + ${m.firstName}'s balance ${inr(q.theirBalance)} = ${inr(q.myBalance + q.theirBalance)}` : 'Your balance and theirs'}. You stay responsible for paying it; if it is not paid in time, {m.firstName} is told and can pay their own.</small></span></label>
+        <label className="ropt"><input type="radio" name="tp-pay" checked={mode === 'both'} onChange={() => setMode('both')} /><span><b>I will pay for both</b><small>{q ? `Your balance ${inr(q.myBalance)} + ${m.firstName}'s balance ${inr(q.theirBalance)} = ${inr(q.myBalance + q.theirBalance)}` : 'Your balance and theirs'}. You stay responsible for paying it; if it is not paid in time, {m.firstName} is told and can pay their own. If {m.firstName} cancels later, the refundable part of what you paid for them comes back to you (as per the cancellation policy); if you cancel, what you already paid for {m.firstName} stays with their booking.</small></span></label>
       </div>
       <div className="tp-warn"><b>Before you send</b><ul><li>If {m.firstName} accepts, you are <b>matched for this trip and it is final</b> — it cannot be changed.</li><li>All your other pending requests then expire.</li><li>No phone numbers or emails are shared, before or after the match. You chat with predefined messages only.</li></ul></div>
       <label className="chk"><input type="checkbox" checked={ok} onChange={e => { setOk(e.target.checked); setErr(''); }} /> I understand the match is final and agree to these terms.</label>
@@ -83,7 +140,7 @@ function AcceptRequest({ r, balance, onDone }) {
     <div className="form">
       <Person m={r.person} compact />
       <div className="tp-warn"><b>Before you accept</b><ul><li>You and {r.person.firstName} become <b>travel partners for this trip — final</b>, it cannot be changed.</li>
-        <li>{r.payMode === 'both' ? <>{r.person.firstName} has offered to pay your remaining balance ({inr(balance)}). Your booking stays your responsibility: if it is not paid in time you are told and can pay it yourself.</> : <>Each of you pays your own balance — yours is {inr(balance)}.</>}</li>
+        <li>{r.payMode === 'both' ? <>{r.person.firstName} has offered to pay your remaining balance ({inr(balance)}). Your booking stays your responsibility: if it is not paid in time you are told and can pay it yourself. If you cancel, the refundable part of what {r.person.firstName} paid for you goes back to {r.person.firstName}, not to you.</> : <>Each of you pays your own balance — yours is {inr(balance)}.</>}</li>
         <li>Every other pending request of both of you expires.</li><li>No phone numbers or emails are shared. You chat with predefined messages only.</li></ul></div>
       <label className="chk"><input type="checkbox" checked={ok} onChange={e => { setOk(e.target.checked); setErr(''); }} /> I understand the match is final and agree to these terms.</label>
       <p className="err" aria-live="polite">{err}</p>
@@ -143,23 +200,86 @@ function ProfileForm({ data, onSaved, onCancel }) {
 }
 
 /* ---------- predefined chat ---------- */
+/* Predefined chat as a conversation: plain messages ("say"), questions with ready answers ("ask") and one-tap
+   answers to the partner's questions (key "<question>.<n>"). Typing stays off so no contact details are shared. */
+const when = at => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 function Chat({ match }) {
-  const ui = useUI();
-  const [msgs, setMsgs] = useState(match.chat || []), [busy, setBusy] = useState(false);
+  const ui = useUI(), name = match.person.firstName;
+  const [msgs, setMsgs] = useState(match.chat || []), [busy, setBusy] = useState(false), [tab, setTab] = useState(null);
   const last = useRef(0), box = useRef(null);
   last.current = msgs.length ? msgs[msgs.length - 1].id : 0;
   const poll = useCallback(() => partnerApi.chat(match.id, last.current).then(n => { if (n.length) setMsgs(m => [...m, ...n.filter(x => !m.some(y => y.id === x.id))]); }, () => {}), [match.id]);
   useEffect(() => { const t = setInterval(poll, 15000); return () => clearInterval(t); }, [poll]);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [msgs.length]);
-  const say = async id => { setBusy(true); try { await partnerApi.say(match.id, id); await poll(); } catch (e) { ui.toast(e.message); } finally { setBusy(false); } };
+  const send = async key => { setBusy(true); try { await partnerApi.say(match.id, key); await poll(); } catch (e) { ui.toast(e.message); } finally { setBusy(false); } };
+
+  const list = match.messages || [], says = list.filter(m => m.type !== 'ask'), asks = list.filter(m => m.type === 'ask'), byId = new Map(asks.map(q => [q.id, q]));
+  /* latest ask of each question by each side, and whether the other side answered after it */
+  const answeredAfter = (m, mine) => msgs.some(x => x.id > m.id && x.re && x.re.id === m.ask && x.me === mine);
+  const latest = mine => { const o = new Map(); msgs.forEach(m => { if (m.ask && m.me === mine) o.set(m.ask, m); }); return o; };
+  const pending = [...latest(false).values()].filter(m => !answeredAfter(m, true) && byId.has(m.ask));
+  const waiting = new Set([...latest(true).values()].filter(m => !answeredAfter(m, false)).map(m => m.ask));
+  const cur = tab || (pending.length ? 'reply' : msgs.length ? 'ask' : 'say');
+  const topics = [...new Set(asks.map(q => q.topic || 'More'))];
+
   return (
-    <div className="box tp-chat-box"><h3 style={{ margin: '0 0 4px' }}>Trip chat with {match.person.firstName}</h3><p className="muted" style={{ margin: '0 0 10px', fontSize: '13px' }}>Pick a message to send. Typing is turned off so that no contact details are shared.</p>
-      <div className="tp-chat" ref={box}>{msgs.length ? msgs.map(m => <div key={m.id} className={'tp-msg' + (m.me ? ' me' : '')}><span>{m.text}</span><small>{new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></div>) : <p className="muted" style={{ textAlign: 'center', margin: '18px 0' }}>Say hello to {match.person.firstName} 👋</p>}</div>
-      <div className="pchips" style={{ marginTop: '10px' }}>{match.messages.map(m => <button type="button" key={m.id} disabled={busy} onClick={() => say(m.id)}>{m.text}</button>)}</div></div>
+    <div className="box tp-chat-box"><h3 style={{ margin: '0 0 4px' }}>Trip chat with {name}</h3><p className="muted" style={{ margin: '0 0 10px', fontSize: '13px' }}>Ask {name} a question, answer theirs with one tap, or say hello. Typing is turned off so that no contact details are shared.</p>
+      <div className="tp-chat" ref={box} aria-live="polite">{msgs.length ? msgs.map(m => (
+        <div key={m.id} className={'tp-msg' + (m.me ? ' me' : '') + (m.ask ? ' ask' : '')}>
+          {m.re ? <span className="tp-re">↩ {m.re.text}</span> : null}
+          {m.ask ? <span className="tp-qlabel">{I.users} Question</span> : null}
+          <span>{m.text}</span>
+          <small>{when(m.at)}{m.ask && m.me ? (answeredAfter(m, false) ? ' · answered' : ' · waiting for an answer') : ''}</small>
+        </div>)) : <p className="muted" style={{ textAlign: 'center', margin: '18px 0' }}>Say hello to {name} 👋 — then ask a question to get to know each other.</p>}</div>
+
+      <div className="tp-tabs" role="tablist" aria-label="What to send">
+        <button type="button" role="tab" aria-selected={cur === 'reply'} className={cur === 'reply' ? 'on' : ''} onClick={() => setTab('reply')}>Reply{pending.length ? <b>{pending.length}</b> : null}</button>
+        <button type="button" role="tab" aria-selected={cur === 'ask'} className={cur === 'ask' ? 'on' : ''} onClick={() => setTab('ask')}>Ask {name}</button>
+        <button type="button" role="tab" aria-selected={cur === 'say'} className={cur === 'say' ? 'on' : ''} onClick={() => setTab('say')}>Say</button>
+      </div>
+
+      {cur === 'reply' ? (pending.length ? <div className="tp-reply">{pending.map(m => { const q = byId.get(m.ask); return (
+        <div key={m.id} className="tp-q"><p><b>{name} asked:</b> {q.text}</p>
+          <div className="pchips">{q.answers.map((a, i) => <button type="button" key={i} disabled={busy} onClick={() => send(`${q.id}.${i + 1}`)}>{a}</button>)}</div></div>); })}</div>
+        : <p className="muted tp-empty">No questions waiting. Ask {name} something!</p>) : null}
+
+      {cur === 'ask' ? <div className="tp-ask">{topics.map(tp => (
+        <div key={tp}><h4>{tp}</h4><div className="pchips">{asks.filter(q => (q.topic || 'More') === tp).map(q => {
+          const w = waiting.has(q.id);
+          return <button type="button" key={q.id} disabled={busy || w} title={w ? `Waiting for ${name} to answer` : ''} onClick={() => send(q.id)}>{q.text}{w ? ' ⏳' : ''}</button>;
+        })}</div></div>))}</div> : null}
+
+      {cur === 'say' ? <div className="pchips">{says.map(m => <button type="button" key={m.id} disabled={busy} onClick={() => send(m.id)}>{m.text}</button>)}</div> : null}
+    </div>
   );
 }
 
 /* ---------- date shift (admin switch) ---------- */
+/* matched pair where I offered to pay both: one online payment covers my balance and my partner's */
+function PayBoth({ refNo, onDone }) {
+  const ui = useUI();
+  const [o, setO] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { let on = true; payOptions(refNo).then(x => on && setO(x), () => {}); return () => { on = false; }; }, [refNo]);
+  const both = o && o.both;
+  if (!both || !both.payerIsMe) return null;
+  if (!both.open) return <p className="muted" style={{ margin: '10px 0 0', fontSize: '13px' }}>The last day to pay for {both.partner} ({fmtDate(both.fallback)}) has passed — each of you now pays your own balance.</p>;
+  if (!(both.partnerBalance > 0)) return null;
+  if (o.paid < o.booking.adv) return <p className="muted" style={{ margin: '10px 0 0', fontSize: '13px' }}>Pay your advance first; then you can pay both balances together.</p>;
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { const r = await payOnline(ui, { ref: refNo, purpose: 'both' }); if (r.ok) { ui.toast('Both balances paid — thank you!'); onDone(); } else if (!r.cancelled) setErr(r.error || 'Payment failed.'); }
+    catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <div style={{ marginTop: '10px' }}>
+      <button type="button" className="btn btn-o btn-sm" disabled={busy} onClick={go}>{I.wallet} {busy ? 'Opening…' : `Pay both balances ${inr(o.balance + both.partnerBalance)}`}</button>
+      <p className="muted" style={{ margin: '6px 0 0', fontSize: '13px' }}>Yours {inr(o.balance)} + {both.partner}’s {inr(both.partnerBalance)}. Open until {fmtDate(both.fallback)}; after that each of you pays your own.</p>
+      {err ? <p className="err" role="alert">{err}</p> : null}
+    </div>
+  );
+}
+
 function DateShift({ data, onDone }) {
   const ui = useUI();
   const [pick, setPick] = useState(''), [ok, setOk] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
@@ -207,9 +327,10 @@ export default function FindPartner({ refNo }) {
       body = (
         <div className="grid g2" style={{ alignItems: 'start' }}>
           <div style={{ display: 'grid', gap: '16px' }}><div className="box tp-matched"><span className="stat">Matched · final</span><h2 style={{ margin: '8px 0 4px' }}>You and {m.person.firstName} are travel partners</h2><p className="muted" style={{ margin: 0 }}>For {b.pkgTitle}, {range(b.date, b.end)}. You will share a double room. Meet at the pickup point — contact details are not shared.</p>
-            {m.payer ? <p className="tp-warn" style={{ marginTop: '10px' }}>{m.payer === 'me' ? `You offered to pay both balances (yours ${inr(b.balance)} + ${m.person.firstName}'s).` : `${m.person.firstName} offered to pay your balance (${inr(b.balance)}). If it is not paid in time we will tell you, and you can pay it yourself.`}</p> : null}
-            {b.balance > 0 ? <Link className="btn btn-o btn-sm" style={{ marginTop: '10px' }} href={PATHS.pay(b.ref)}>{I.wallet} Pay balance {inr(b.balance)}</Link> : null}</div>
-            <Person m={m.person} /></div>
+            {b.balance <= 0 ? <p className="tp-ok" style={{ marginTop: '10px' }}>{I.tick} Your trip is fully paid.</p> : m.payer ? <p className="tp-warn" style={{ marginTop: '10px' }}>{m.payer === 'me' ? `You offered to pay both balances (yours ${inr(b.balance)} + ${m.person.firstName}'s).` : `${m.person.firstName} offered to pay your balance (${inr(b.balance)}). If it is not paid in time we will tell you, and you can pay it yourself.`}</p> : null}
+            {m.payer === 'me' && b.balance > 0 ? <PayBoth refNo={b.ref} onDone={load} /> : null}
+            {b.balance > 0 ? <Link className="btn btn-ghost btn-sm" style={{ marginTop: '10px' }} href={PATHS.pay(b.ref)}>{I.wallet} Pay only my balance {inr(b.balance)}</Link> : null}</div>
+            <Person m={m.person}>{reportBtn(ui, m.person, { match: m.id }, d.reportReasons, load)}</Person></div>
           <Chat match={m} />
         </div>
       );
@@ -237,15 +358,15 @@ export default function FindPartner({ refNo }) {
             {rec.length ? <section><h2 className="tp-h">Requests for you <span className="num">{rec.length}</span></h2><div className="grid g3">{rec.map(r => (
               <Person key={r.id} m={r.person}>{r.payMode === 'both' ? <p className="tp-offer">{r.person.firstName} offers to pay your balance too</p> : null}
                 <button type="button" className="btn btn-o btn-sm" disabled={!canAct || busy} onClick={() => ui.openModal(<AcceptRequest r={r} balance={b.balance} onDone={load} />, `Accept ${r.person.firstName}?`, 'A match is final')}>Accept…</button>
-                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => act(() => partnerApi.respond(r.id, 'decline'), 'Request declined')}>Decline</button></Person>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => act(() => partnerApi.respond(r.id, 'decline'), 'Request declined')}>Decline</button>{reportBtn(ui, r.person, { pool: r.pool }, d.reportReasons, load)}</Person>
             ))}</div></section> : null}
             <section><div className="tp-h-row"><h2 className="tp-h">Travellers on {fmtDate(b.date)} <span className="num">{d.members.length}</span></h2>{d.members.some(m => m.compatible) ? <label className="chk" style={{ margin: 0 }}><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> Only those who match my preferences</label> : null}</div>
               {members.length ? <div className="grid g3">{members.map(m => (
                 <Person key={m.pool} m={m}>{m.request ? (m.request.dir === 'sent'
                   ? <><span className="muted" style={{ fontSize: '13px' }}>Request sent — waiting</span><button type="button" className="link-arrow" style={linkBtn} disabled={busy} onClick={() => act(() => partnerApi.withdraw(m.request.id), 'Request withdrawn')}>Withdraw</button></>
                   : <span className="muted" style={{ fontSize: '13px' }}>Sent you a request — see above</span>)
-                  : <button type="button" className="btn btn-o btn-sm" disabled={!canAct || busy} onClick={() => ui.openModal(<SendRequest refNo={b.ref} m={m} onDone={load} />, `Send ${m.firstName} a request`, 'Read before you send')}>Send request…</button>}</Person>
-              ))}</div> : <div className="empty">{d.members.length ? 'Nobody matches your preferences yet — untick the filter to see everyone.' : 'You are the first one on this date. We will email you when someone sends you a request; other travellers who book this date will see your profile.'}</div>}</section>
+                  : <button type="button" className="btn btn-o btn-sm" disabled={!canAct || busy} onClick={() => ui.openModal(<SendRequest refNo={b.ref} m={m} onDone={load} />, `Send ${m.firstName} a request`, 'Read before you send')}>Send request…</button>}{reportBtn(ui, m, { pool: m.pool }, d.reportReasons, load)}</Person>
+              ))}</div> : d.members.length ? <div className="empty">Nobody matches your preferences yet — untick the filter to see everyone.</div> : <Alone d={d} />}</section>
             {sent.length ? <section><h2 className="tp-h">Your pending requests <span className="num">{sent.length}</span></h2><ul className="checks">{sent.map(r => <li key={r.id}>{I.clock}<span><b>{r.person.firstName}</b> · {r.payMode === 'both' ? 'you offered to pay both' : 'each pays own'} · <button type="button" className="link-arrow" style={linkBtn} disabled={busy} onClick={() => act(() => partnerApi.withdraw(r.id), 'Request withdrawn')}>Withdraw</button></span></li>)}</ul></section> : null}
             {past.length ? <details><summary style={{ cursor: 'pointer' }} className="muted">Earlier requests ({past.length})</summary><ul className="checks" style={{ marginTop: '8px' }}>{past.map(r => <li key={r.id}>{I.dot || I.check}<span>{d.sent.includes(r) ? `To ${r.person.firstName}` : `From ${r.person.firstName}`} · {r.status}{r.reason ? ` — ${r.reason}` : ''}</span></li>)}</ul></details> : null}
             <div className="grid g2" style={{ alignItems: 'start' }}>{me}{d.settings.dateShift && d.otherDates.length ? <DateShift data={d} onDone={load} /> : null}</div>

@@ -10,7 +10,7 @@ import { HeartButton, CmpButton } from './buttons';
 export function PkgCard({ p }) {
   const href = PATHS.pkg(p.id);
   return (
-    <article className="pkg"><div className="p-img"><Link href={href} aria-label={p.title}><img loading="lazy" decoding="async" src={img(p.img)} alt={p.title} /></Link><span className="badge">{p.n}N/{p.n + 1}D</span><HeartButton id={p.id} /></div>
+    <article className="pkg"><div className="p-img"><Link href={href} aria-label={p.title}><img loading="lazy" decoding="async" src={img(p.img)} alt={p.title} /></Link><span className="badge">{p.n}N/{p.n + 1}D</span><HeartButton id={p.id} />{p.partner ? <span className="pk-tp" title="Travelling solo? Find a verified travel partner on an upcoming date of this trip">{I.users} Trip Partner available</span> : null}</div>
       <div className="p-body"><div className="tags">{p.tag ? <span>{p.tag}</span> : null}<CmpButton id={p.id} /></div><h3><Link href={href}>{p.title}</Link></h3><div className="route-t">{p.route}</div>
         <div className="p-foot"><div><small>Starting from</small><span className="price">{inr(p.price)}</span><small>{p.n > 1 ? `per person · ≈ ${inr(Math.round(p.price / p.n / 10) * 10)}/night` : 'per person'}</small></div><Link className="link-arrow" href={href}>VIEW {I.arrow}</Link></div></div></article>
   );

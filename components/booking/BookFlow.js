@@ -18,8 +18,9 @@ import { useMounted } from '@/lib/client/hooks';
 import { useMe } from '@/lib/client/account';
 import { usePartnerCounts, partnerPath } from '@/lib/client/partner';
 import PartnerCount from '@/components/partner/PartnerCount';
-import { addonList, bkCalc, bkValidate, couponCheck, newBooking, minDeparture, CITIES, HOTELS, HOTEL_LABEL, PAY_METHODS, LIMITS, SHARING, SHARING_LABEL } from '@/lib/booking/calc';
+import { addonList, bkCalc, bkValidate, couponCheck, newBooking, minDeparture, CITIES, HOTELS, HOTEL_LABEL, PAY_METHODS, LIMITS, SHARING, SHARING_LABEL, ROOM_CAP, autoRooms, roomsPeople, roomsLabel } from '@/lib/booking/calc';
 import StatusTrack from './StatusTrack';
+import WaitlistButton from './Waitlist';
 
 const STEPS = ['Trip', 'Travellers', 'Add-ons', 'Review & pay'];
 let saved = null;               /* BK.s — kept for this visit */
@@ -44,7 +45,8 @@ function Summary({ p, intl, s, set, dep }) {
     <>
       <h3>Price summary</h3>
       <table className="jb-t"><tbody>
-        <tr><td>{s.ad} adult{s.ad > 1 ? 's' : ''} × {inr(c.pp)}{c.dep ? ` (${SHARING_LABEL[s.sharing].toLowerCase()})` : ''}</td><td className="num">{inr(c.adults)}</td></tr>
+        {c.split ? c.split.map(r => <tr key={r.type}><td>{r.n} {r.type} room{r.n > 1 ? 's' : ''} · {r.people} × {inr(r.pp)}</td><td className="num">{inr(r.pp * r.people)}</td></tr>)
+          : <tr><td>{s.ad} adult{s.ad > 1 ? 's' : ''} × {inr(c.pp)}{c.dep ? ` (${SHARING_LABEL[s.sharing].toLowerCase()})` : ''}</td><td className="num">{inr(c.adults)}</td></tr>}
         {!c.dep && s.ch ? <tr><td>{s.ch} child{s.ch > 1 ? 'ren' : ''} (extra bed)</td><td className="num">{inr(c.kids)}</td></tr> : null}
         {!c.dep && s.inf ? <tr><td>{s.inf} infant{s.inf > 1 ? 's' : ''}</td><td className="num">Free</td></tr> : null}
         {c.single ? <tr><td>Single-room supplement</td><td className="num">{inr(c.single)}</td></tr> : null}
@@ -55,6 +57,22 @@ function Summary({ p, intl, s, set, dep }) {
       </tbody></table>
       <p className="muted" style={{ fontSize: '12px' }}>{intl ? 'TCS applies on overseas packages as per income-tax rules and is shown in your final invoice. ' : ''}{c.dep ? 'Fixed group departure: price per person for the room sharing you chose. ' : 'Flights not included. Final price is confirmed by your trip expert before payment.'}</p>
     </>
+  );
+}
+
+/* a group on a fixed departure may mix room types (e.g. 5 = 1 double + 1 triple); the rooms must add up to the group */
+function RoomSplit({ s, dep, upd }) {
+  const offered = SHARING.filter(([k]) => (dep.prices || {})[k]);
+  const on = !!s.rooms, have = roomsPeople(s.rooms), cap = ROOM_CAP[s.sharing] || 2, rest = s.ad % cap;
+  const step = (k, d) => upd({ rooms: { ...s.rooms, [k]: Math.max(0, Math.min(10, (+s.rooms[k] || 0) + d)) } });
+  if (offered.length < 2 && !rest) return null;
+  return (
+    <div className="bk-rooms"><label className="chk"><input type="checkbox" checked={on} onChange={e => upd({ rooms: e.target.checked ? autoRooms(s.ad, s.sharing, dep.prices) : null })} /> Choose the rooms for my group (mix room types)</label>
+      {on ? <>{offered.map(([k, t]) => <div className="est-row" key={k}><span>{t}<small className="muted" style={{ display: 'block', fontWeight: '500' }}>{inr(dep.prices[k])} per person · {ROOM_CAP[k]} per room</small></span>
+        <div className="step"><button type="button" aria-label={`Fewer ${t} rooms`} onClick={() => step(k, -1)}>−</button><output>{+s.rooms[k] || 0}</output><button type="button" aria-label={`More ${t} rooms`} onClick={() => step(k, 1)}>+</button></div></div>)}
+        <p className={cx('bk-rooms-sum', have === s.ad ? 'ok' : 'bad')} aria-live="polite">{have === s.ad ? `${roomsLabel(s.rooms)} — fits your group of ${s.ad}.` : `These rooms hold ${have} traveller${have === 1 ? '' : 's'}; your group is ${s.ad}. ${have < s.ad ? 'Add' : 'Remove'} a room.`}</p></>
+        : <p className="muted" style={{ fontSize: '13px', margin: '6px 0 0' }}>All {s.ad} in {SHARING_LABEL[s.sharing].toLowerCase()}{rest && cap > 1 ? `. ${rest === 1 ? 'One traveller shares' : `${rest} travellers share`} a same-gender room with other travellers, assigned by us` : ''}.</p>}
+    </div>
   );
 }
 
@@ -107,12 +125,13 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
   const upd = patch => setS(v => ({ ...v, ...patch }));
   const field = k => e => upd({ [k]: e.target.value });
   const maxAdults = dep && live && dep.seats ? Math.max(1, Math.min(LIMITS.ad[1], dep.left)) : LIMITS.ad[1];
-  const onStep = (k, d) => { if (k === 'ad' && s.partner) return; const lim = LIMITS[k], hi = k === 'ad' ? maxAdults : lim[1]; setErr(''); upd({ [k]: Math.max(lim[0], Math.min(hi, s[k] + d)) }); };
+  const onStep = (k, d) => { if (k === 'ad' && s.partner) return; const lim = LIMITS[k], hi = k === 'ad' ? maxAdults : lim[1]; setErr(''); upd({ [k]: Math.max(lim[0], Math.min(hi, s[k] + d)), ...(k === 'ad' ? { rooms: null } : {}) }); };
   const trimmed = v => ({ ...v, date: v.date.trim(), name: v.name.trim(), phone: v.phone.trim(), email: v.email.trim(), names: v.names.trim(), notes: v.notes.trim() });
   const goStep = dir => {
     const cur = trimmed(s);
     if (dir > 0) {
-      const e = bkValidate(cur, depMode) || (depMode && cur.step === 1 && dep && live && dep.seats && cur.ad > dep.left ? `Only ${dep.left} seat${dep.left === 1 ? ' is' : 's are'} left on this departure.` : '');
+      const e = bkValidate(cur, depMode) || (depMode && cur.step === 1 && dep && live && dep.seats && cur.ad > dep.left ? `Only ${dep.left} seat${dep.left === 1 ? ' is' : 's are'} left on this departure.` : '')
+        || (depMode && cur.step === 1 && cur.rooms && !cur.partner && roomsPeople(cur.rooms) !== cur.ad ? `Your rooms hold ${roomsPeople(cur.rooms)} travellers but the group is ${cur.ad}. Adjust the rooms.` : '');
       if (e) { setS(cur); setErr(e); return; }
     }
     const step = Math.max(0, Math.min(3, cur.step + dir));
@@ -125,7 +144,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
   const pickDep = d => {
     setErr('');
     const partner = !!s.partner && !!d.partner && !!(d.prices || {}).double; /* still looking for a partner on the new date? */
-    upd({ dep: d.id, date: d.date, partner, sharing: partner ? 'double' : (d.prices || {})[s.sharing] ? s.sharing : firstSharing(d), ch: 0, inf: 0, ad: partner ? 1 : d.seats && live ? Math.min(s.ad, Math.max(1, d.left)) : s.ad });
+    upd({ rooms: null, dep: d.id, date: d.date, partner, sharing: partner ? 'double' : (d.prices || {})[s.sharing] ? s.sharing : firstSharing(d), ch: 0, inf: 0, ad: partner ? 1 : d.seats && live ? Math.min(s.ad, Math.max(1, d.left)) : s.ad });
   };
 
   const applyCoupon = async () => {
@@ -152,8 +171,9 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
       /* the server holds the seats and sets the price: wait for it (no offline outbox — the seats must be confirmed) */
       setBusy(true); setErr('');
       try {
-        const r = await post('/bookings', { ...body, dep: dep.id, sharing: cur.sharing, partnerWanted: !!(cur.partner && dep.partner) });
-        Object.assign(b, { ref: r.ref, total: r.total, adv: r.adv, coupon: r.coupon || '', dep: dep.id, sharing: cur.sharing, end: dep.end || '', holdUntil: r.holdUntil, srv: true });
+        const rooms = cur.rooms && !cur.partner && cur.ad > 1 && roomsPeople(cur.rooms) === cur.ad ? cur.rooms : null;
+        const r = await post('/bookings', { ...body, dep: dep.id, sharing: cur.sharing, partnerWanted: !!(cur.partner && dep.partner), ...(rooms ? { rooms } : {}) });
+        Object.assign(b, { ref: r.ref, total: r.total, adv: r.adv, coupon: r.coupon || '', dep: dep.id, sharing: r.sharing || cur.sharing, roomSplit: r.roomSplit || null, end: dep.end || '', holdUntil: r.holdUntil, srv: true });
       } catch (e) {
         setBusy(false);
         setErr(e.status && e.status < 500 ? e.message : 'Could not reach our server — please check your connection and try again.');
@@ -202,12 +222,13 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
         <div className="ropts" id="bk-deps">{list.map(d => {
           const ok = live ? d.bookable : d.open, fp = fromPrice(d);
           return (
-            <label className="ropt" key={d.id} style={ok ? undefined : { opacity: .55, cursor: 'not-allowed' }}><input type="radio" name="bk-dep" value={d.id} checked={s.dep === d.id} disabled={!ok} onChange={() => pickDep(d)} />
-              <span><b>{range(d)}</b><small>{seatNote(d, live)}{fp ? ` · from ${inr(fp)}` : ''}</small>{d.partner && ok ? <PartnerCount dep={d.id} o={pc.counts[d.id]} teaser={pc.teaser} onChange={pc.reload} /> : null}</span></label>
+            <label className="ropt" key={d.id} style={ok ? undefined : { cursor: 'not-allowed' }}><input type="radio" name="bk-dep" value={d.id} checked={s.dep === d.id} disabled={!ok} onChange={() => pickDep(d)} />
+              <span style={ok ? undefined : { opacity: .55 }}><b>{range(d)}</b><small>{seatNote(d, live)}{fp ? ` · from ${inr(fp)}` : ''}</small>{d.partner && ok ? <PartnerCount dep={d.id} o={pc.counts[d.id]} teaser={pc.teaser} onChange={pc.reload} /> : null}</span>
+              <WaitlistButton dep={d} live={live} title={p.title} style={{ marginLeft: 'auto', alignSelf: 'center' }} /></label>
           );
         })}</div>
         {partnerBox}
-        {dep ? <><p className="pl-l">Room sharing</p><div className="ropts" id="bk-sharing">{offered.filter(([k]) => !s.partner || k === 'double').map(([k, t, x]) => <label className="ropt" key={k}><input type="radio" name="bk-sharing" value={k} checked={s.sharing === k} onChange={() => upd({ sharing: k })} /><span><b>{t} · {inr(dep.prices[k])}</b><small>per person · {x}</small></span></label>)}</div></> : null}
+        {dep ? <><p className="pl-l">Room sharing</p><div className="ropts" id="bk-sharing">{offered.filter(([k]) => !s.partner || k === 'double').map(([k, t, x]) => <label className="ropt" key={k}><input type="radio" name="bk-sharing" value={k} checked={s.sharing === k} onChange={() => upd({ sharing: k, rooms: null })} /><span><b>{t} · {inr(dep.prices[k])}</b><small>per person · {x}</small></span></label>)}</div></> : null}
         <div className="form" style={{ marginTop: '14px' }}><label>Departing from<select id="bk-from" value={s.from} onChange={field('from')}>{CITIES.map(x => <option key={x}>{x}</option>)}</select></label></div>{nav(false, 'Continue')}</>
     );
   } else if (s.step === 0) {
@@ -220,7 +241,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
     body = (
       <><h2>Who&apos;s travelling?</h2>
         {dep
-          ? <>{s.partner ? <div className="est-row"><span>Travellers<small className="muted" style={{ display: 'block', fontWeight: '500' }}>Solo, looking for a travel partner (double sharing)</small></span><output className="num"><b>1</b></output></div> : <Stepper k="ad" l="Travellers" sub="Adults 18+, one seat each" v={s.ad} onStep={onStep} />}<p className="muted" style={{ fontSize: '13px' }}>{live && dep.seats ? `${dep.left} seat${dep.left === 1 ? '' : 's'} left on ${fmtDate(dep.date)}. ` : ''}Group departures are for adults. Travelling with children? <Link href={PATHS.pkg(p.id)} style={{ color: 'var(--blue)' }}>Send us an enquiry</Link> for a private trip.</p></>
+          ? <>{s.partner ? <div className="est-row"><span>Travellers<small className="muted" style={{ display: 'block', fontWeight: '500' }}>Solo, looking for a travel partner (double sharing)</small></span><output className="num"><b>1</b></output></div> : <Stepper k="ad" l="Travellers" sub="Adults 18+, one seat each" v={s.ad} onStep={onStep} />}<p className="muted" style={{ fontSize: '13px' }}>{live && dep.seats ? `${dep.left} seat${dep.left === 1 ? '' : 's'} left on ${fmtDate(dep.date)}. ` : ''}Group departures are for adults. Travelling with children? <Link href={PATHS.pkg(p.id)} style={{ color: 'var(--blue)' }}>Send us an enquiry</Link> for a private trip.</p>{!s.partner && s.ad > 1 ? <RoomSplit s={s} dep={dep} upd={upd} /> : null}</>
           : <><Stepper k="ad" l="Adults" sub="12+ years" v={s.ad} onStep={onStep} /><Stepper k="ch" l="Children" sub="5–11 years, with extra bed" v={s.ch} onStep={onStep} /><Stepper k="inf" l="Infants" sub="Under 5, no extra bed" v={s.inf} onStep={onStep} /></>}
         <div className="form" style={{ marginTop: '14px' }}><label>Lead traveller&apos;s full name (as on ID)<input id="bk-name" value={s.name} onChange={field('name')} autoComplete="name" /></label>
           <div className="row2"><label>Mobile number<input id="bk-phone" value={s.phone} onChange={field('phone')} inputMode="tel" autoComplete="tel" /></label><label>Email<input id="bk-email" type="email" value={s.email} onChange={field('email')} autoComplete="email" /></label></div>
@@ -236,7 +257,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
     const picked = addons.map(a => a[0]).filter(a => s.addons.includes(a));
     body = (
       <><h2>Review &amp; pay</h2>
-        <div className="rev"><div><small>Package</small><b>{p.title}</b></div><div><small>Departure</small><b>{dep ? range(dep) : s.date ? fmtDate(s.date) : '—'} from {s.from}</b></div>{dep ? <div><small>Room sharing</small><b>{SHARING_LABEL[s.sharing]}</b></div> : <div><small>Hotels</small><b>{HOTEL_LABEL[s.hotel]}</b></div>}<div><small>Travellers</small><b>{s.ad} adult{s.ad > 1 ? 's' : ''}{s.ch ? `, ${s.ch} child${s.ch > 1 ? 'ren' : ''}` : ''}{s.inf ? `, ${s.inf} infant${s.inf > 1 ? 's' : ''}` : ''}</b></div><div><small>Lead traveller</small><b>{s.name} · {s.phone}</b></div><div><small>Add-ons</small><b>{picked.length ? picked.map(a => addons.find(x => x[0] === a)[1]).join(', ') : 'None'}</b></div></div>
+        <div className="rev"><div><small>Package</small><b>{p.title}</b></div><div><small>Departure</small><b>{dep ? range(dep) : s.date ? fmtDate(s.date) : '—'} from {s.from}</b></div>{dep ? <div><small>Room sharing</small><b>{s.rooms && !s.partner && s.ad > 1 && roomsPeople(s.rooms) === s.ad ? roomsLabel(s.rooms) : SHARING_LABEL[s.sharing]}</b></div> : <div><small>Hotels</small><b>{HOTEL_LABEL[s.hotel]}</b></div>}<div><small>Travellers</small><b>{s.ad} adult{s.ad > 1 ? 's' : ''}{s.ch ? `, ${s.ch} child${s.ch > 1 ? 'ren' : ''}` : ''}{s.inf ? `, ${s.inf} infant${s.inf > 1 ? 's' : ''}` : ''}</b></div><div><small>Lead traveller</small><b>{s.name} · {s.phone}</b></div><div><small>Add-ons</small><b>{picked.length ? picked.map(a => addons.find(x => x[0] === a)[1]).join(', ') : 'None'}</b></div></div>
         <div className="coupon"><label htmlFor="bk-coupon">Have a coupon?</label><div className="cp-row"><input id="bk-coupon" value={code} onChange={e => setCode(e.target.value)} placeholder="e.g. LASTMINUTE" autoCapitalize="characters" /><button type="button" className="btn btn-ghost btn-sm" onClick={applyCoupon}>Apply</button></div><p id="bk-cmsg" className={cx('cmsg', cmsg.cls)} aria-live="polite">{cmsg.text}</p></div>
         <p className="pl-l">Pay {c.advancePct}% advance ({inr(c.adv)}) with</p><div className="ropts three">{PAY_METHODS.map(([k, t, x]) => <label className="ropt" key={k}><input type="radio" name="bk-pay" value={k} checked={s.pay === k} onChange={() => upd({ pay: k })} /><span><b>{t}</b><small>{x}</small></span></label>)}</div>
         <label className="chk" style={{ marginTop: '14px' }}><input type="checkbox" id="bk-tc" checked={tc} onChange={e => setTc(e.target.checked)} /> I accept the <Link href={PATHS.info('terms')} style={{ textDecoration: 'underline' }}>terms</Link> and <Link href={PATHS.info('cancellation')} style={{ textDecoration: 'underline' }}>cancellation policy</Link></label>

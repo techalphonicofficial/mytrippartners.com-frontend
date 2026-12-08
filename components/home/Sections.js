@@ -136,7 +136,7 @@ export function Spiritual({ S }) {
     <section className="sec-tight"><div className="wrap"><div className="spirit">
       <div><svg width="80" height="80" viewBox="0 0 64 64" fill="none"><path d="M32 6 10 30h44Z" fill="#fde2b8" stroke="#f47c20" strokeWidth="2.5" strokeLinejoin="round" /><text x="32" y="26" textAnchor="middle" fontSize="12" fontWeight="700" fill="#1463c7">ॐ</text><path d="M16 30v18M48 30v18M26 30v14M38 30v14M8 52h48" stroke="#d9251d" strokeWidth="3" strokeLinecap="round" /></svg>
         <h2>Spiritual Packages</h2><Link className="btn btn-o" href={PATHS.theme('spiritual')}>View All Packages</Link></div>
-      <div className="rail" style={{ '--cw': '250px' }}>{list.map(p => { const h = PATHS.pkg(p.id); return <div key={p.id} className="sp-card"><Link className="p-img" href={h}><img loading="lazy" src={img(p.img)} alt={p.title} decoding="async" /><span className="badge">{p.n}N/{p.n + 1}D</span></Link><h4><Link href={h}>{p.title}</Link></h4><span className="muted">From {inr(p.price)}</span><Link className="link-arrow" href={h}>BOOK NOW {I.arrow}</Link></div>; })}</div>
+      <div className="rail" style={{ '--cw': '250px' }}>{list.map(p => { const h = PATHS.pkg(p.id); return <div key={p.id} className="sp-card"><Link className="p-img" href={h}><img loading="lazy" src={img(p.img)} alt={p.title} decoding="async" /><span className="badge">{p.n}N/{p.n + 1}D</span>{p.partner ? <span className="pk-tp">{I.users} Trip Partner available</span> : null}</Link><h4><Link href={h}>{p.title}</Link></h4><span className="muted">From {inr(p.price)}</span><Link className="link-arrow" href={h}>BOOK NOW {I.arrow}</Link></div>; })}</div>
     </div></div></section>
   );
 }

@@ -241,6 +241,9 @@ p{margin:0}
 .chip:hover{background:var(--blue);color:var(--c-white)}
 .badge{position:absolute;top:12px;left:12px;background:rgba(20,20,20,.72);color:var(--c-white);font-weight:700;font-size:12.5px;padding:4px 10px;border-radius:8px;z-index:2;backdrop-filter:blur(4px)}
 .badge-o{background:var(--orange)}
+/* "Trip Partner available" on package cards (packages with an upcoming partner departure) */
+.pk-tp{position:absolute;left:12px;bottom:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 8px;border-radius:999px;background:var(--c-white);color:var(--c-blue-680);font-weight:700;font-size:12px;line-height:1.2;box-shadow:0 2px 10px rgba(15,29,51,.22)}
+.pk-tp svg{width:15px;height:15px;flex:none;color:var(--orange)}
 .price{font:800 20px/1 var(--f-display);font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 .link-arrow{color:var(--blue);font-weight:800;font-size:14px;letter-spacing:.03em;display:inline-flex;align-items:center;gap:6px}
@@ -2238,6 +2241,16 @@ a.chipx:hover{background:var(--blue);color:var(--c-white)}
 .py-h::before{display:none}
 .py-h span{width:30px;height:30px;border-radius:50%;background:var(--blue);color:var(--c-white);display:grid;place-items:center;font:800 14px var(--f-body);flex:none}
 .py-amts{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.py-online{border:1.5px solid var(--blue)}
+.py-h span svg{width:16px;height:16px}
+.py-ob{font:inherit;color:inherit;background:transparent;text-align:left;align-items:center}
+.py-ob span{flex:1}
+.py-ob>svg{width:18px;height:18px;color:var(--blue);flex:none}
+.py-ob:disabled{opacity:.6;cursor:progress}
+.py-online .err{margin-top:10px}
+.py-or{font-size:15px;color:var(--muted);text-align:center;margin:4px 0}
+.tp-testpay{display:grid;gap:14px}
+.tp-testpay .py-dl dd{word-break:break-word}
 .py-amts .ropt b{font-size:19px}
 .py-oth input[type=number]{margin-top:8px;height:40px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
 .py-note{font-size:13px;color:var(--muted);margin-top:10px}
@@ -2361,6 +2374,9 @@ a.chipx:hover{background:var(--blue);color:var(--c-white)}
 .tp-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:6px;border-top:1px dashed var(--line)}
 .tp-offer{margin:0;width:100%;font-size:13px;font-weight:600;color:var(--green)}
 .tp-warn{background:var(--orange-soft);border-radius:var(--r-sm);padding:10px 14px;font-size:13.5px;margin:0}.tp-warn ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+.tp-ok{display:flex;gap:8px;align-items:center;color:var(--green);font-weight:700;font-size:14px;margin:0}.tp-ok svg{width:16px;height:16px;flex:none}
+.ck-tr{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px 4px;margin:0 0 12px;display:grid;gap:10px}.ck-tr legend{font-weight:700;padding:0 6px}
+.bk-rooms{margin-top:14px;border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;display:grid;gap:10px}.bk-rooms .chk{margin:0}.bk-rooms-sum{margin:0;font-size:13.5px;font-weight:600}.bk-rooms-sum.ok{color:var(--green)}.bk-rooms-sum.bad{color:var(--red)}
 .tp-photo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .tp-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13.5px}
 .tp-h{font-size:20px;margin:0 0 12px;display:flex;gap:8px;align-items:center}.tp-h .num{font-size:13px;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:2px 9px}
@@ -2371,4 +2387,38 @@ a.chipx:hover{background:var(--blue);color:var(--c-white)}
 .tp-msg small{font-size:11px;color:var(--muted)}
 .tp-msg.me{align-self:flex-end;background:var(--blue);color:var(--c-white);border-color:var(--blue);border-radius:14px 14px 4px 14px}.tp-msg.me small{color:var(--c-white-a85)}
 .tp-chat-box .pchips button{font-size:13px;padding:6px 12px}
+/* question / answer chat */
+.tp-msg .tp-re{font-size:12px;line-height:1.35;padding:4px 8px;border-left:3px solid var(--orange);background:var(--surface-2);border-radius:6px;color:var(--muted)}
+.tp-msg.me .tp-re{background:rgba(255,255,255,.16);border-left-color:var(--c-white);color:var(--c-white-a85)}
+.tp-msg .tp-qlabel{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--orange-ink)}
+.tp-msg .tp-qlabel svg{width:12px;height:12px}
+.tp-msg.me .tp-qlabel{color:var(--c-white-a85)}
+.tp-msg.ask{border-color:var(--orange)}
+.tp-msg.me.ask{border-color:var(--blue)}
+.tp-tabs{display:flex;gap:4px;margin:12px 0 10px;padding:4px;background:var(--surface-2);border-radius:999px;width:max-content;max-width:100%;overflow-x:auto}
+.tp-tabs button{border:0;background:none;padding:7px 14px;border-radius:999px;font-size:13.5px;font-weight:700;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tp-tabs button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.tp-tabs button b{background:var(--orange);color:var(--c-white);font-size:11px;min-width:18px;height:18px;border-radius:9px;display:inline-grid;place-items:center;padding:0 5px}
+.tp-reply{display:grid;gap:10px}
+.tp-q{border:1.5px solid var(--orange);background:var(--orange-soft);border-radius:var(--r-sm);padding:10px 12px}
+.tp-q p{margin:0 0 8px;font-size:14px}
+.tp-ask{display:grid;gap:10px;max-height:300px;overflow:auto;padding-right:4px}
+.tp-ask h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tp-empty{font-size:13.5px;margin:6px 0}
+/* Trip Partner safety + ratings; trip review */
+.tp-badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.tp-badges:empty{display:none}
+.tp-ver{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--green)}
+.tp-ver svg{width:14px;height:14px;flex:none}
+.tp-rate{font-size:12px;font-weight:700;color:#b7791f}
+.tp-rate small{font-weight:500;color:var(--muted)}
+.tp-report{margin-left:auto;background:none;border:0;padding:0;font:inherit;font-size:12.5px;color:var(--muted);text-decoration:underline;cursor:pointer}
+.tp-report:hover,.tp-report:focus-visible{color:var(--red)}
+.rv-form{display:grid;gap:14px}
+.rv-stars{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.rv-stars button{background:none;border:0;padding:0 2px;font-size:32px;line-height:1;color:var(--line);cursor:pointer;transition:transform .12s}
+.rv-stars button.on{color:#f5a623}
+.rv-stars button:hover{transform:scale(1.12)}
+.rv-stars span{margin-left:10px;font-size:13.5px}
+.rv-partner{display:grid;gap:10px;padding-top:14px;border-top:1px dashed var(--line)}
 .box .err{color:var(--red);font-size:12.5px}

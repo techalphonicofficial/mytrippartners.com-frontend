@@ -35,6 +35,18 @@ function PartnerLink({ b }) {
   return <Link className="link-arrow" style={{ display: 'inline-flex', marginTop: '8px', fontSize: '13.5px', color: matched ? 'var(--green)' : undefined }} href={partnerPath(b.ref)}>{I.users} {text} {I.arrow}</Link>;
 }
 
+/* check-in (fully paid departure bookings) */
+function CheckinLink({ b }) {
+  if (b.cancelled || !(b.checkin || b.checkinOpen)) return null;
+  return <Link className="link-arrow" style={{ display: 'inline-flex', marginTop: '8px', marginLeft: b.partner ? '14px' : 0, fontSize: '13.5px', color: b.checkin ? 'var(--green)' : undefined }} href={`/my-trips/checkin/${encodeURIComponent(b.ref)}/`}>{I.tick} {b.checkin ? 'Checked in · view details' : 'Check in now — travellers & emergency contact'} {I.arrow}</Link>;
+}
+
+/* after the trip: rate it (and the travel partner) */
+function ReviewLink({ b }) {
+  if (!b.reviewOpen) return null;
+  return <Link className="link-arrow" style={{ display: 'inline-flex', marginTop: '8px', marginLeft: '14px', fontSize: '13.5px' }} href={`/my-trips/review/${encodeURIComponent(b.ref)}/`}>★ Rate your trip{b.partner && b.partner.status === 'Matched' ? ' and your partner' : ''} {I.arrow}</Link>;
+}
+
 function PayStatus({ b }) {
   const c = payCalc(b), proofs = b.proofs || [], pend = proofs.filter(p => p.status === 'Pending').length, last = proofs.slice(-1)[0], rc = proofs.filter(p => p.status === 'Approved' && p.receipt);
   return (
@@ -72,7 +84,7 @@ export default function MyTrips({ pkgs, CONFIG }) {
     return (
       <div className="trip" key={b.ref}><img src={img(p.img)} alt="" decoding="async" /><div className="trip-b"><div className="trip-h"><b>{p.title}</b><span className="refno">{b.ref}</span>{mounted ? <DaysToGo b={b} /> : null}</div>
         <small className="muted">{fmtDate(b.date)} · {b.dep && b.sharing ? SHARING_LABEL[b.sharing] || b.sharing : `from ${b.from}`} · {b.ad}A{b.ch ? ` ${b.ch}C` : ''}{b.inf ? ` ${b.inf}I` : ''} · Total {inr(b.total)}</small><StatusTrack n={b.status} /><PayStatus b={b} />
-        {b.partner ? <PartnerLink b={b} /> : null}
+        {b.partner ? <PartnerLink b={b} /> : null}<CheckinLink b={b} /><ReviewLink b={b} />
         <div className="trip-a"><Link className="btn btn-ghost btn-sm" href={PATHS.pkg(p.id)}>View package</Link><a className="btn btn-wa btn-sm" href={waLink(CONFIG, `Hi TripPartner, status of my booking ${b.ref}?`)} target="_blank" rel="noopener">{I.wa} Ask for update</a></div></div></div>
     );
   }) : <EmptyState h="No bookings yet" p="Pick a package and tap Book Now." href={VIEW_PATHS.packages} btn="Browse packages" />;

@@ -9,6 +9,7 @@ import { I, withProps } from '@/components/icons';
 import { img, inr, wkday } from '@/lib/format';
 import { PATHS } from '@/lib/routes';
 import { useLiveDepartures, depRange, depFrom, depChip, depBookable } from '@/lib/booking/departures';
+import WaitlistButton from '@/components/booking/Waitlist';
 import { usePartnerCounts } from '@/lib/client/partner';
 import PartnerCount from './PartnerCount';
 
@@ -53,7 +54,7 @@ export default function PartnerTrips({ trips }) {
                 <p className="muted" style={{ fontSize: '13px', margin: '8px 0 0' }}>{live && r.seats && ok ? <><b className="num">{r.left}</b> of {r.seats} seats left</> : null}</p>
                 <PartnerCount dep={r.id} o={pc.counts[r.id]} teaser={pc.teaser} onChange={pc.reload} style={{ display: 'block', marginTop: '4px', fontSize: '13px' }} />
                 <div className="p-foot"><div><small>From</small><span className="price">{fp ? inr(fp) : '—'}</span><small>per person</small></div>
-                  {ok ? <Link className="btn btn-o btn-sm" href={`${PATHS.book(r.pkg)}?d=${encodeURIComponent(r.id)}`}>Book seat</Link> : <Link className="link-arrow" href={href}>VIEW {I.arrow}</Link>}</div></div></article>
+                  {ok ? <Link className="btn btn-o btn-sm" href={`${PATHS.book(r.pkg)}?d=${encodeURIComponent(r.id)}`}>Book seat</Link> : live && r.status === 'Sold out' ? <WaitlistButton dep={r} live={live} title={r.title} /> : <Link className="link-arrow" href={href}>VIEW {I.arrow}</Link>}</div></div></article>
           );
         })}</div>
       ) : <div className="empty">{rows.length ? 'No partner trips match these filters.' : 'No partner trips are open right now. New dates are added every week — check back soon.'}</div>}

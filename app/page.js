@@ -31,7 +31,7 @@ export default async function Home() {
   const ov = seoOverride(S, '/');
   const page = builtInPage(S, '/');
   /* the budget explorer needs only these fields of every package */
-  const bxPkgs = S.PKG.map(p => ({ id: p.id, img: p.img, title: p.title, n: p.n, tag: p.tag, route: p.route, price: p.price, themes: p.themes, dest: p.dest, type: (S.D(p.dest) || {}).type }));
+  const bxPkgs = S.PKG.map(p => ({ id: p.id, img: p.img, title: p.title, n: p.n, tag: p.tag, route: p.route, price: p.price, themes: p.themes, dest: p.dest, type: (S.D(p.dest) || {}).type, ...(p.partner ? { partner: true } : {}) }));
   return (
     <>
       <Hero S={S} h1={ov.h1} />
