@@ -49,14 +49,14 @@ const homeIconFrom = bag => withProps(bag, { children: [bag.props.children[0], <
 const FAB_PLAN = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h6M7 13h10M7 17h4" /><circle cx="17" cy="9" r="1.5" /></svg>;
 export function BottomNav() {
   const path = usePathname() || '/';
-  const on = key => (key === 'home' ? path === '/' : key === 'partner' ? path.startsWith(V.partner) : path.startsWith(V.account));
+  const on = key => (key === 'home' ? path === '/' : key === 'partner' ? path.startsWith(V['partner-trips']) || path.startsWith(V.partner) : path.startsWith(V.account));
   const homeIcon = homeIconFrom(I.bag);
   return (
     <>
       <Link href="/" className={on('home') ? 'on' : undefined}>{homeIcon}<span>Home</span></Link>
       <OpenButton feature="search">{I.search}<span>Search</span></OpenButton>
       <PlanButton className="bn-plan">{I.plan}<span>Plan Trip</span></PlanButton>
-      <Link href={V.partner} className={on('partner') ? 'on' : undefined}>{I.users}<span>Partner</span></Link>
+      <Link href={V['partner-trips']} className={on('partner') ? 'on' : undefined}>{I.users}<span>Partner</span></Link>
       <Link href={V.account} className={on('account') ? 'on' : undefined}>{I.heart}<span>My Trips</span></Link>
     </>
   );

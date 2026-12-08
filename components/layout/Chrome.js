@@ -17,10 +17,11 @@ export function Drawer({ S }) {
       <DrawerAcc title="India Holidays"><h6>North</h6>{li(R('North'))}<h6>South</h6>{li(R('South'))}<h6>East &amp; North East</h6>{li([...R('East'), ...R('North East')])}<h6>West</h6>{li(R('West'))}</DrawerAcc>
       <DrawerAcc title="International">{li(S.DEST.filter(d => d.type === 'intl'))}</DrawerAcc>
       <DrawerAcc title="Holiday Themes">{S.THEMES.map(t => <Link key={t.id} href={PATHS.theme(t.id)}>{t.name}</Link>)}</DrawerAcc>
-      <DrawerAcc title={<>Travel Partner <span className="new-pill">NEW</span></>}>
+      <Link className="d-link" href={V['partner-trips']}>Partner Trips <span className="new-pill">NEW</span></Link>
+      {S.CONFIG.oldPartnerMenu ? <DrawerAcc title="Travel Partner">
         <Link href={P}>Find a travel partner</Link><Link href={`${P}?g=Female`}>Women travellers</Link><Link href={`${P}?g=Male`}>Men travellers</Link><Link href={`${P}?women=1`}>Women-only circle</Link><Link href={`${P}?match=1`}>Smart match quiz</Link>
         <Link href={V['partner-create']}>Create partner profile</Link><Link href={`${V['partner-create']}?verify=1`}>Upload photo &amp; verify ID</Link><Link href={V['partner-book']}>Book a trip together</Link><Link href={V['partner-requests']}>My requests &amp; bookings</Link><Link href={`${V['partner-requests']}?tab=fav`}>Shortlisted partners</Link><Link href={V['partner-safety']}>Safety centre</Link>
-      </DrawerAcc>
+      </DrawerAcc> : null}
       <DrawerAcc title="Pilgrimage">{S.PKG.filter(p => p.themes.includes('spiritual')).map(p => <Link key={p.id} href={PATHS.pkg(p.id)}>{p.title}</Link>)}</DrawerAcc>
       <DrawerAcc title="Services">{S.SERVICES.map(s => <Link key={s.id} href={PATHS.service(s.id)}>{s.name}</Link>)}</DrawerAcc>
       <Link className="d-link" href={V.visa}>Visa</Link><Link className="d-link" href={V.deals} style={{ color: 'var(--red)' }}>Deals</Link><Link className="d-link" href={V.places}>Explore India A–Z</Link><Link className="d-link" href={V['christmas-new-year']} style={{ color: '#c81e1e' }}>Christmas &amp; New Year packages</Link><Link className="d-link" href={V.weekend}>Weekend getaways from Delhi</Link><Link className="d-link" href={V.videos}>TripPartner TV (videos)</Link><Link className="d-link" href={V.departures}>Group Departures</Link><Link className="d-link" href={V.guides}>Travel Guides</Link><Link className="d-link" href={V.account}>My Trips</Link><Link className="d-link" href={V.compare}>Compare packages</Link><ThemeDrawerButton /><Link className="d-link" href={V.wishlist}>Wishlist</Link><Link className="d-link" href={V.about}>About</Link><Link className="d-link" href={V.contact}>Contact</Link>

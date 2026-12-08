@@ -2,7 +2,7 @@
    Server component — interactive parts are client islands from HeaderClient.js. Markup = original header(). */
 import Link from 'next/link';
 import { I, TI } from '@/components/icons';
-import { img, inr, dname, telHref } from '@/lib/format';
+import { img, inr, dname, telHref, fmtDate } from '@/lib/format';
 import { PATHS, VIEW_PATHS } from '@/lib/routes';
 import { nextMonths } from '@/lib/months';
 import { PlanButton, OpenButton } from '@/components/ui/buttons';
@@ -78,6 +78,18 @@ function MegaPartner({ S }) {
       </div></div></div>
   );
 }
+/* Partner Trips (new): upcoming departures with Trip Partner on */
+function DropPartnerTrips({ S }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const deps = S.DEPS.filter(d => d.partner && d.open && d.date >= today && S.P(d.pkg) && !S.blocked.has(d.pkg)).sort((a, b) => a.date.localeCompare(b.date));
+  const seen = new Set(), first = deps.filter(d => (seen.has(d.pkg) ? false : seen.add(d.pkg))).slice(0, 5);
+  const from = d => { const v = Object.values(d.prices || {}).filter(x => x > 0); return v.length ? Math.min(...v) : S.P(d.pkg).price; };
+  return (
+    <div className="drop drop-rich"><RdIco href={V['partner-trips']} ico={I.users} t="All partner trips" s={deps.length ? `${deps.length} upcoming departure${deps.length === 1 ? '' : 's'} for solo travellers` : 'Find a travel partner on the same departure'} />
+      {first.map(d => { const p = S.P(d.pkg); return <Link key={d.id} className="rd" href={`${PATHS.book(p.id)}?d=${encodeURIComponent(d.id)}`}><img loading="lazy" src={img(p.img)} alt="" /><span><b>{p.title}</b><small>{fmtDate(d.date)} · from {inr(from(d))}</small></span></Link>; })}
+      <Link className="rd-foot" href={V['partner-trips']}>See all partner trips {I.arrow}</Link></div>
+  );
+}
 const PILGRIM = ['chardham-yatra', 'kedarnath-heli', 'kashi-ayodhya', 'ayodhya-special', 'dwarka-somnath', 'ujjain-omkareshwar', 'tirupati-darshan', 'puri-konark', 'madurai-rameswaram', 'mumbai-shirdi'];
 const DropPilgrim = ({ S }) => <div className="drop drop-rich two">{PILGRIM.map(S.P).filter(Boolean).map(rdPkg)}<Link className="rd-foot" href={PATHS.theme('spiritual')}>All pilgrimage packages {I.arrow}</Link></div>;
 const DropGroup = ({ S }) => <div className="drop drop-rich"><RdIco href={V.departures} ico={I.cal} t="Upcoming departures calendar" s="Fixed dates with a tour manager" />{S.PKG.filter(p => p.themes.includes('group')).map(rdPkg)}<Link className="rd-foot" href={PATHS.theme('group')}>All group tours {I.arrow}</Link></div>;
@@ -110,7 +122,8 @@ export default function Header({ S }) {
         <NavItem href={V.india} icon={I.pin} label="India Holidays" chev><MegaIndia S={S} /></NavItem>
         <NavItem href={V.international} icon={I.globe} label="International" chev><MegaIntl S={S} /></NavItem>
         <NavItem href={V.themes} icon={I.umbrella} label="Themes" chev><MegaThemes S={S} /></NavItem>
-        <NavItem href={V.partner} icon={I.users} label="Travel Partner" chev linkClass="nav-new"><MegaPartner S={S} /></NavItem>
+        <NavItem rel href={V['partner-trips']} icon={I.users} label="Partner Trips" chev linkClass="nav-new"><DropPartnerTrips S={S} /></NavItem>
+        {C.oldPartnerMenu ? <NavItem href={V.partner} icon={I.users} label="Travel Partner" chev><MegaPartner S={S} /></NavItem> : null}
         <NavItem rel href={PATHS.theme('spiritual')} icon={I.temple} label="Pilgrimage" chev><DropPilgrim S={S} /></NavItem>
         <NavItem rel href={PATHS.theme('group')} icon={I.cal} label="Group Tours" chev><DropGroup S={S} /></NavItem>
         <NavItem rel href={V.visa} icon={I.passport} label="Visa" chev><DropVisa /></NavItem>
