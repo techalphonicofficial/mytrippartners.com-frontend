@@ -17,6 +17,7 @@ import { CopyButton } from '@/components/ui/buttons';
 import { payCalc, payDigits, payMask, payNormUtr, upiLink, todayLocal, fromServer } from '@/lib/booking/calc';
 import { payFetch, payLocal, paySave } from '@/lib/booking/device';
 import { readProof } from '@/lib/booking/files';
+import { payOptions, payOnline } from '@/lib/client/pay';
 import UpiQr from './UpiQr';
 
 /* PAY — payment page state for this visit (kept when leaving and coming back to the same booking) */
@@ -60,13 +61,13 @@ function RowCopy({ value, label }) {
 const chip = s => <span className={`py-st ${s === 'Approved' ? 'ok' : s === 'Rejected' ? 'bad' : 'wait'}`}>{s === 'Approved' ? 'Verified' : s === 'Rejected' ? 'Rejected' : 'Under verification'}</span>;
 
 function PaySummary({ b, p, c, CONFIG }) {
-  const proofs = (b.proofs || []).slice().reverse();
+  const proofs = (b.proofs || []).slice().reverse(), online = (b.payments || []).filter(x => x.online).reverse();
   return (
     <aside className="py-aside"><div className="box py-sum"><div className="py-pk"><img src={img(p.img)} alt="" decoding="async" /><div><b>{p.title}</b><small>{b.date ? fmtDate(b.date) : ''}{b.ad ? ` · ${b.ad} adult${b.ad > 1 ? 's' : ''}${b.ch ? `, ${b.ch} child` : ''}` : ''}</small></div></div>
       <p className="py-ref">Booking <span className="refno">{b.ref}</span></p>
-      <dl className="py-dl"><dt>Trip total</dt><dd className="num">{inr(c.total)}</dd><dt>Advance (25%)</dt><dd className="num">{inr(c.adv)}</dd><dt>Paid &amp; verified</dt><dd className="num py-g">{inr(c.paid)}</dd>{c.pending ? <><dt>Under verification</dt><dd className="num py-w">{inr(c.pending)}</dd></> : null}<dt className="py-due">Balance due</dt><dd className="num py-due">{inr(c.due)}</dd></dl>
+      <dl className="py-dl"><dt>Trip total</dt><dd className="num">{inr(c.total)}</dd><dt>Advance{c.total && c.adv ? ` (${Math.round(c.adv / c.total * 100)}%)` : ''}</dt><dd className="num">{inr(c.adv)}</dd><dt>Paid &amp; verified</dt><dd className="num py-g">{inr(c.paid)}</dd>{c.pending ? <><dt>Under verification</dt><dd className="num py-w">{inr(c.pending)}</dd></> : null}<dt className="py-due">Balance due</dt><dd className="num py-due">{inr(c.due)}</dd></dl>
       <div className="py-bar" aria-hidden="true"><i style={{ width: `${c.total ? Math.min(100, c.paid / c.total * 100) : 0}%` }}></i><em style={{ width: `${c.total ? Math.min(100, c.pending / c.total * 100) : 0}%` }}></em></div></div>
-      <div className="box"><h3>Payment history</h3>{proofs.length ? <ul className="py-hist">{proofs.map(x => (
+      <div className="box"><h3>Payment history</h3>{proofs.length || online.length ? <ul className="py-hist">{online.map((x, i) => <li key={x.receipt || 'o' + i}><div><b className="num">{inr(x.amount)}</b> · {x.mode}<small>{x.receipt ? `Receipt ${x.receipt} · ` : ''}paid {fmtDate(x.at)}</small></div><span className="py-st ok">Paid online</span></li>)}{proofs.map(x => (
         <li key={x.id}><div><b className="num">{inr(x.approved || x.amount)}</b> · {x.mode}<small>UTR {payMask(x.utr)} · paid {fmtDate(x.paidAt)}</small>{x.status === 'Rejected' && x.reason ? <small className="py-why">Reason: {x.reason} — please upload a correct proof.</small> : null}</div>{chip(x.status)}{x.status === 'Approved' && x.receipt ? <Link className="btn btn-ghost btn-sm" href={PATHS.receipt(b.ref, x.id)}>Receipt</Link> : null}</li>
       ))}</ul> : <p className="muted" style={{ fontSize: '14px' }}>No payments yet.</p>}</div>
       <div className="box py-help"><h3>Need help?</h3><p className="muted">Payment done but stuck? Share your booking reference with us.</p><div className="py-hb"><a className="btn btn-wa btn-sm" href={waLink(CONFIG, `Hi TripPartner, I need help with payment for booking ${b.ref}.`)} target="_blank" rel="noopener">{I.wa} WhatsApp</a><a className="btn btn-ghost btn-sm" href={telHref(CONFIG.phone)}>{I.phone} Call</a></div>
@@ -74,8 +75,40 @@ function PaySummary({ b, p, c, CONFIG }) {
   );
 }
 
+/* ---------- online payment (Razorpay, or the test gateway) ---------- */
+function OnlinePay({ b, onPaid }) {
+  const ui = useUI();
+  const [o, setO] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(''), [tick, setTick] = useState(0);
+  useEffect(() => { let on = true; payOptions(b.ref, b.phone).then(x => on && setO(x)).catch(() => on && setO(false)); return () => { on = false; }; }, [b.ref, b.phone, tick]);
+  if (!o) return null;
+  const go = async purpose => {
+    setErr(''); setBusy(purpose);
+    try {
+      const r = await payOnline(ui, { ref: b.ref, phone: b.phone, purpose });
+      if (r.ok) { ui.toast('Payment received — thank you!'); const me = (r.bookings || []).find(x => x.ref === b.ref); if (me) onPaid(fromServer(me, b.phone)); }
+      else if (!r.cancelled) setErr(r.error || 'Payment failed.');
+    } catch (e) { setErr(e.message); }
+    setBusy(''); setTick(t => t + 1);
+  };
+  const both = o.both, bothOpen = both && both.payerIsMe && both.open && both.partnerBalance > 0 && o.paid >= o.booking.adv;
+  const btns = [];
+  if (o.advanceDue > 0 && o.advanceDue < o.balance) btns.push(['advance', o.advanceDue, 'Pay advance', 'Confirms your seat']);
+  if (o.balance > 0 && (o.paid > 0 || o.allowFull || !o.advanceDue)) btns.push([o.paid > 0 ? 'balance' : 'full', o.balance, o.paid > 0 ? 'Pay balance' : 'Pay full amount', o.paid > 0 ? 'Clears your trip' : 'Nothing left to pay later']);
+  if (bothOpen) btns.push(['both', o.balance + both.partnerBalance, `Pay both balances`, `Yours + ${both.partner}’s, as you offered`]);
+  if (!btns.length) return null;
+  return (
+    <div className="box py-online"><h2 className="py-h"><span>{I.wallet}</span>Pay online — instant confirmation</h2>
+      <p className="muted" style={{ margin: '-4px 0 10px' }}>UPI, cards, net banking and wallets. Your booking updates as soon as the payment goes through.{o.mode === 'test' ? ' (Test mode — no real money moves.)' : ''}</p>
+      {o.paid > 0 && o.balance > 0 && o.dates ? <p className="py-note">Balance due by <b>{fmtDate(o.dates.due)}</b>. Bookings not fully paid by then are cancelled without refund.</p> : null}
+      {both && !both.payerIsMe && both.open ? <p className="py-note">{both.partner} offered to pay both balances until <b>{fmtDate(both.fallback)}</b>. After that, please pay your own balance.</p> : null}
+      <div className="ropts py-amts">{btns.map(([k, v, t, sub]) => <button key={k} type="button" className="ropt py-ob" disabled={!!busy} onClick={() => go(k)}><span><b className="num">{busy === k ? 'Opening…' : inr(v)}</b><small>{t} · {sub}</small></span>{I.arrow}</button>)}</div>
+      {err ? <p className="err" role="alert">{err}</p> : null}
+    </div>
+  );
+}
+
 /* ---------- pay + upload proof for one booking ---------- */
-function PayBooking({ b, pkgs, pay: cfg, CONFIG }) {
+function PayBooking({ b, pkgs, pay: cfg, CONFIG, onPaid }) {
   const ui = useUI();
   const [, bump] = useState(0);
   const set = patch => { Object.assign(PAY, patch); bump(x => x + 1); };
@@ -89,7 +122,7 @@ function PayBooking({ b, pkgs, pay: cfg, CONFIG }) {
   const fld = k => e => setF(v => ({ ...v, [k]: e.target.value }));
   const summary = <PaySummary b={b} p={p} c={c} CONFIG={CONFIG} />;
 
-  if (b.cancelled) return <div className="py-grid"><div className="box"><h2>This booking is cancelled</h2><p className="muted">Please don’t make any payment. Contact us if you think this is a mistake.</p></div>{summary}</div>;
+  if (b.cancelled) return <div className="py-grid"><div className="box"><h2>This booking is cancelled</h2>{b.cancelReason ? <p>{b.cancelReason}</p> : null}<p className="muted">Please don’t make any payment. Contact us if you think this is a mistake.</p></div>{summary}</div>;
   if (PAY.done && PAY.done.ref === b.ref) {
     const d = PAY.done;
     return (
@@ -158,6 +191,8 @@ function PayBooking({ b, pkgs, pay: cfg, CONFIG }) {
     <>
       <ol className="bk-steps py-steps"><li className="on"><span>1</span>Amount</li><li className="on"><span>2</span>Pay</li><li><span>3</span>Upload proof</li><li><span>4</span>Verification</li></ol>
       <div className="py-grid"><div className="py-main">
+        <OnlinePay b={b} onPaid={onPaid} />
+        <h3 className="py-or">Or pay by UPI / bank transfer and upload the proof</h3>
         <div className="box">{step(1, 'Choose amount')}<div className="ropts py-amts">{opts.map(([k, v, t, s]) => <label className="ropt" key={k}><input type="radio" name="py-amt" value={v} checked={!otherOn && v === amt} onChange={() => { setOtherSel(false); setOamt(''); setAmt(v); }} /><span><b className="num">{inr(v)}</b><small>{t} · {s}</small></span></label>)}
           <label className="ropt py-oth"><input type="radio" name="py-amt" value="other" checked={otherOn} onChange={() => { setOtherSel(true); if (oRef.current) oRef.current.focus(); if (+oamt > 0) commitOther(); }} /><span><b>Other amount</b><small>Part payment agreed with your expert</small><input type="number" id="py-oamt" ref={oRef} min="1" max={c.due} value={oamt == null ? (other ? amt : '') : oamt} placeholder="₹ amount" inputMode="numeric" aria-label="Other amount" onFocus={() => setOtherSel(true)} onChange={e => setOamt(e.target.value)} onBlur={commitOther} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitOther(); } }} /></span></label></div>
           {c.pending ? <p className="py-note">{inr(c.pending)} is already under verification and is not counted again.</p> : null}</div>
@@ -195,5 +230,6 @@ export default function PayView({ bookingRef, pkgs, pay, CONFIG }) {
     if (l && l.phone && !fetchBusy) { fetchBusy = true; payFetch(bookingRef, l.phone, id => !!pkgs[id]).catch(() => { /* offline: device copy */ }).finally(() => { setTimeout(() => { fetchBusy = false; }, 4000); }); }
   }, [bookingRef, pkgs]);
   const b = direct || (mounted ? loc : null);
-  return b ? <PayBooking b={b} pkgs={pkgs} pay={pay} CONFIG={CONFIG} /> : <PayFind key={bookingRef} initialRef={bookingRef} pkgs={pkgs} onDirect={setDirect} />;
+  const onPaid = nb => { PAY.amt = null; if (direct) setDirect({ ...direct, ...nb }); else paySave(nb.ref, { status: nb.status, paid: nb.paid, payments: nb.payments, proofs: nb.proofs, holdUntil: nb.holdUntil, cancelled: nb.cancelled }); };
+  return b ? <PayBooking b={b} pkgs={pkgs} pay={pay} CONFIG={CONFIG} onPaid={onPaid} /> : <PayFind key={bookingRef} initialRef={bookingRef} pkgs={pkgs} onDirect={setDirect} />;
 }

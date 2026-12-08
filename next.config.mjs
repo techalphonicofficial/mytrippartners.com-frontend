@@ -9,6 +9,13 @@ const nextConfig = {
   allowedDevOrigins: ['127.0.0.1', 'localhost'],  /* local development + the fidelity tools' headless browser */
   images: { unoptimized: true },
   skipTrailingSlashRedirect: true,  /* pages get their trailing slash in proxy.js; API calls are never redirected */
+  async redirects() {
+    /* the old Travel Partner pages (browse, profiles, requests, joint booking, safety) were replaced by Partner Trips */
+    return [
+      { source: '/travel-partner', destination: '/partner-trips/', permanent: true },
+      { source: '/travel-partner/:path*', destination: '/partner-trips/', permanent: true },
+    ];
+  },
   async rewrites() {
     return {
       /* before pages: the catch-all page route ([...slug]) would otherwise answer these with a 404 */

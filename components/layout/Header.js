@@ -2,11 +2,10 @@
    Server component — interactive parts are client islands from HeaderClient.js. Markup = original header(). */
 import Link from 'next/link';
 import { I, TI } from '@/components/icons';
-import { img, inr, dname, telHref } from '@/lib/format';
+import { img, inr, dname, telHref, fmtDate } from '@/lib/format';
 import { PATHS, VIEW_PATHS } from '@/lib/routes';
-import { nextMonths } from '@/lib/months';
 import { PlanButton, OpenButton } from '@/components/ui/buttons';
-import { ThemeButton, HeaderSearch, AccountMenu, ExpertButton, Burger, NavItem, MegaTabs, PartnerMegaForm, WishlistCount } from './HeaderClient';
+import { ThemeButton, HeaderSearch, AccountMenu, ExpertButton, Burger, NavItem, MegaTabs, WishlistCount } from './HeaderClient';
 
 const V = VIEW_PATHS;
 
@@ -35,47 +34,16 @@ function MegaIntl({ S }) {
 function MegaThemes({ S }) {
   return <div className="mega"><div className="wrap mt-grid">{S.THEMES.map(t => { const n = S.PKG.filter(p => p.themes.includes(t.id)).length; return <Link key={t.id} className="mt-tile" href={PATHS.theme(t.id)}><img loading="lazy" src={img(t.img)} alt="" /><span className="mt-ico">{TI[t.icon]}</span><span className="mt-t"><b>{t.name}</b><small>{n} package{n === 1 ? '' : 's'}</small></span></Link>; })}</div></div>;
 }
-function MegaPartner({ S }) {
-  const B = S.BUDDIES, dCount = id => B.filter(b => b.trips.some(t => t[0] === id)).length;
-  const topD = [...new Set(B.flatMap(b => b.trips.map(t => t[0])))].map(id => [id, dCount(id)]).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  const nW = B.filter(b => b.g === 'Female').length, nM = B.filter(b => b.g === 'Male').length;
-  const P = V.partner, fixed = ['kashmir', 'goa', 'chardham', 'bali'];
-  const dl = id => { const d = S.D(id); return d ? <li key={id}><Link href={`${P}?d=${id}`}>Partners for {dname(d)} <em>{dCount(id)}</em></Link></li> : null; };
+/* Partner Trips (new): upcoming departures with Trip Partner on */
+function DropPartnerTrips({ S }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const deps = S.DEPS.filter(d => d.partner && d.open && d.date >= today && S.P(d.pkg) && !S.blocked.has(d.pkg)).sort((a, b) => a.date.localeCompare(b.date));
+  const seen = new Set(), first = deps.filter(d => (seen.has(d.pkg) ? false : seen.add(d.pkg))).slice(0, 5);
+  const from = d => { const v = Object.values(d.prices || {}).filter(x => x > 0); return v.length ? Math.min(...v) : S.P(d.pkg).price; };
   return (
-    <div className="mega mega-p2"><div className="wrap">
-      <PartnerMegaForm dests={S.DEST.map(d => ({ id: d.id, name: dname(d) }))} months={nextMonths()} />
-      <div className="mega-partner mp2-cols">
-        <div><h5>Find a partner</h5><ul>
-          <li><Link href={P}>Browse travel partners</Link></li>
-          <li><Link href={`${P}?g=Female`}>Women travellers <em>{nW}</em></Link></li>
-          <li><Link href={`${P}?g=Male`}>Men travellers <em>{nM}</em></Link></li>
-          <li><Link href={`${P}?women=1`}>Women-only circle</Link></li>
-          <li><Link href={`${P}?mode=month`}>Search by travel month</Link></li>
-          <li><Link href={`${P}?mode=interest`}>Search by interest</Link></li>
-          <li><Link href={`${P}?match=1`}>Smart match quiz</Link></li></ul></div>
-        <div><h5>Popular partner trips</h5><ul className="mp2-dest">
-          {fixed.map(dl)}
-          {topD.filter(([id]) => !fixed.includes(id)).slice(0, 4).map(([id]) => dl(id))}</ul></div>
-        <div><h5>Plan together</h5><ul>
-          <li><Link href={V['partner-create']}>Create partner profile</Link></li>
-          <li><Link href={`${V['partner-create']}?verify=1`}>Upload photo &amp; verify ID</Link></li>
-          <li><Link href={P}>Send a partner request</Link></li>
-          <li><Link href={V['partner-book']}>Book a trip together</Link></li>
-          <li><Link href={V['partner-requests']}>My requests &amp; bookings</Link></li>
-          <li><Link href={`${V['partner-requests']}?tab=fav`}>Shortlisted partners</Link></li>
-          <li><Link href={V['partner-safety']}>Safety centre</Link></li></ul></div>
-        <div><h5>Pay your way</h5><ul className="opt-list">
-          <li><Link href={V['partner-book']}>{I.wallet}<span><b>Pay for both</b><small>One traveller books &amp; pays</small></span></Link></li>
-          <li><Link href={V['partner-book']}>{I.users}<span><b>Split 50 / 50</b><small>Each pays half</small></span></Link></li>
-          <li><Link href={V['partner-book']}>{I.passport}<span><b>Book individually</b><small>Separate bookings, same trip</small></span></Link></li></ul>
-          <h5 style={{ marginTop: '14px' }}>Travel &amp; stay</h5><ul className="opt-list">
-            <li><Link href={V['partner-book']}>{I.plane}<span><b>Seats together</b><small>Flight, train &amp; cab</small></span></Link></li>
-            <li><Link href={V['partner-book']}>{I.bed}<span><b>Shared room</b><small>Only if both agree</small></span></Link></li>
-            <li><Link href={V['partner-book']}>{I.shield}<span><b>Separate rooms</b><small>Always available</small></span></Link></li></ul></div>
-        <div className="mp2-promo"><img src={img('group-lake')} alt="" /><div><small>Verified · 18+ · Safety first</small><b>Don&apos;t travel alone. Find a verified partner.</b>
-          <ul><li>{I.shield}Government ID + selfie check</li><li>{I.users}Requests need both to agree</li><li>{I.headset}24×7 SOS on every trip</li></ul>
-          <Link className="btn btn-o btn-sm" href={V['partner-create']}>Create profile</Link></div></div>
-      </div></div></div>
+    <div className="drop drop-rich"><RdIco href={V['partner-trips']} ico={I.users} t="All partner trips" s={deps.length ? `${deps.length} upcoming departure${deps.length === 1 ? '' : 's'} for solo travellers` : 'Find a travel partner on the same departure'} />
+      {first.map(d => { const p = S.P(d.pkg); return <Link key={d.id} className="rd" href={`${PATHS.book(p.id)}?d=${encodeURIComponent(d.id)}`}><img loading="lazy" src={img(p.img)} alt="" /><span><b>{p.title}</b><small>{fmtDate(d.date)} · from {inr(from(d))}</small></span></Link>; })}
+      <Link className="rd-foot" href={V['partner-trips']}>See all partner trips {I.arrow}</Link></div>
   );
 }
 const PILGRIM = ['chardham-yatra', 'kedarnath-heli', 'kashi-ayodhya', 'ayodhya-special', 'dwarka-somnath', 'ujjain-omkareshwar', 'tirupati-darshan', 'puri-konark', 'madurai-rameswaram', 'mumbai-shirdi'];
@@ -110,7 +78,7 @@ export default function Header({ S }) {
         <NavItem href={V.india} icon={I.pin} label="India Holidays" chev><MegaIndia S={S} /></NavItem>
         <NavItem href={V.international} icon={I.globe} label="International" chev><MegaIntl S={S} /></NavItem>
         <NavItem href={V.themes} icon={I.umbrella} label="Themes" chev><MegaThemes S={S} /></NavItem>
-        <NavItem href={V.partner} icon={I.users} label="Travel Partner" chev linkClass="nav-new"><MegaPartner S={S} /></NavItem>
+        <NavItem rel href={V['partner-trips']} icon={I.users} label="Partner Trips" chev linkClass="nav-new"><DropPartnerTrips S={S} /></NavItem>
         <NavItem rel href={PATHS.theme('spiritual')} icon={I.temple} label="Pilgrimage" chev><DropPilgrim S={S} /></NavItem>
         <NavItem rel href={PATHS.theme('group')} icon={I.cal} label="Group Tours" chev><DropGroup S={S} /></NavItem>
         <NavItem rel href={V.visa} icon={I.passport} label="Visa" chev><DropVisa /></NavItem>

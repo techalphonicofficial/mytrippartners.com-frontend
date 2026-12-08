@@ -1,4 +1,4 @@
-/* My Trips (legacy #account): bookings, enquiries, wishlist and Travel Partner activity on this device. */
+/* My Trips (legacy #account): bookings, enquiries and wishlist on this device. */
 import { getSite } from '@/lib/site';
 import { VIEW_PATHS } from '@/lib/routes';
 import { pkgIndex } from '@/lib/booking/calc';

@@ -10,7 +10,6 @@ import { PATHS, VIEW_PATHS } from '@/lib/routes';
 import { SecHead, TallDest } from '@/components/ui/cards';
 import { RailNav, PlanButton } from '@/components/ui/buttons';
 import GuideCard from '@/components/editorial/GuideCard';
-import Avatar from '@/components/partner/Avatar';
 import { LongWeekend } from './HomeClient';
 import { nextLongWeekend } from './longWeekend';
 
@@ -101,7 +100,7 @@ export const iaPanes = S => Object.keys(IA_TABS).map(k => [k, IA_TABS[k].map(S.D
 export function TripsForAll() {
   const V = VIEW_PATHS;
   const c = [
-    ['Solo', 'solo', 'group-lake', 'Travel alone, never lonely. Verified travel partners, women-only departures and 24×7 SOS support.', V.partner, 'Find a travel partner', [[PATHS.theme('women'), "Women's special"], [V['partner-safety'], 'Safety centre']]],
+    ['Solo', 'solo', 'group-lake', 'Travel alone, never lonely. Find a travel partner on fixed-date trips, women-only departures and 24×7 support.', V['partner-trips'], 'Find a travel partner', [[PATHS.theme('women'), "Women's special"]]],
     ['Couples', 'couple', 'th-honeymoon', 'Private transfers, pool villas, candle-lit dinners and houseboats — honeymoons done right.', PATHS.theme('honeymoon'), 'Honeymoon packages', [[PATHS.dest('maldives'), 'Maldives'], [PATHS.dest('kerala'), 'Kerala'], [PATHS.dest('bali'), 'Bali']]],
     ['Friends', 'friends', 'th-group', 'Group departures, backpacking circuits and treks with trip captains who know the way.', PATHS.theme('group'), 'Group trips', [[V.departures, 'Departure calendar'], [PATHS.theme('trek'), 'Treks'], [PATHS.pkg('spiti-backpack'), 'Spiti backpacking']]]];
   return (
@@ -115,15 +114,17 @@ export function TripsForAll() {
   );
 }
 
-/* ---------- travel partner band ---------- */
+/* ---------- Trip Partner band: solo travellers on fixed-date departures (Partner Trips) ---------- */
 export function PartnerBand({ S }) {
-  const V = VIEW_PATHS;
+  const V = VIEW_PATHS, today = todayISO();
+  const deps = S.DEPS.filter(d => d.partner && d.open && d.date >= today && S.P(d.pkg) && !S.blocked.has(d.pkg)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  const day = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   return (
     <section className="sec-tight"><div className="wrap"><div className="tp-band">
-      <div className="tpb-t"><span className="eyebrow" style={{ color: 'var(--sun)' }}>New · Travel Partner</span><h2>Don&apos;t travel alone. Find a verified travel partner.</h2><p>Match with travellers going to the same place, book the same trip, sit together, and choose shared or separate rooms. Pay for both, split 50/50 or book individually.</p>
-        <div className="tpb-f"><span>{I.shield} 18+ &amp; ID-verified</span><span>{I.users} Mutual consent</span><span>{I.wallet} Pay your way</span><span>{I.headset} 24×7 SOS</span></div>
-        <div className="btns"><Link className="btn btn-o" href={V.partner}>Find a travel partner</Link><Link className="btn btn-ghost tpb-g" href={V['partner-create']}>Create profile</Link></div></div>
-      <div className="tpb-cards">{S.BUDDIES.slice(0, 4).map(b => { const d = S.D(b.trips[0][0]); return <Link key={b.id} className="tpb-c" href={PATHS.buddy(b.id)}><Avatar b={b} /><span><b>{b.name}, {b.age}</b><small>{d ? dname(d) : b.trips[0][0]} · {b.trips[0][1]}</small></span>{I.shield}</Link>; })}{S.CONFIG.demo ? <small className="tpb-s">Sample profiles for preview</small> : null}</div>
+      <div className="tpb-t"><span className="eyebrow" style={{ color: 'var(--sun)' }}>New · Trip Partner</span><h2>Travelling solo? Find a travel partner on the same trip.</h2><p>Book a seat on a fixed-date group trip, pay the advance, and meet the other solo travellers on your date. Send a request — when both agree, you share a double room.</p>
+        <div className="tpb-f"><span>{I.shield} Profiles checked by our team</span><span>{I.users} Both must agree</span><span>{I.wallet} Pay your own share</span><span>{I.headset} No contact details shared</span></div>
+        <div className="btns"><Link className="btn btn-o" href={V['partner-trips']}>See partner trips</Link></div></div>
+      {deps.length ? <div className="tpb-cards">{deps.map(d => { const p = S.P(d.pkg); return <Link key={d.id} className="tpb-c" href={`${PATHS.book(p.id)}?d=${encodeURIComponent(d.id)}`}><span><b>{p.title}</b><small>{day(d.date)}{d.end ? ` – ${day(d.end)}` : ''} · {p.n}N/{p.n + 1}D</small></span>{I.cal}</Link>; })}</div> : null}
     </div></div></section>
   );
 }
@@ -135,7 +136,7 @@ export function Spiritual({ S }) {
     <section className="sec-tight"><div className="wrap"><div className="spirit">
       <div><svg width="80" height="80" viewBox="0 0 64 64" fill="none"><path d="M32 6 10 30h44Z" fill="#fde2b8" stroke="#f47c20" strokeWidth="2.5" strokeLinejoin="round" /><text x="32" y="26" textAnchor="middle" fontSize="12" fontWeight="700" fill="#1463c7">ॐ</text><path d="M16 30v18M48 30v18M26 30v14M38 30v14M8 52h48" stroke="#d9251d" strokeWidth="3" strokeLinecap="round" /></svg>
         <h2>Spiritual Packages</h2><Link className="btn btn-o" href={PATHS.theme('spiritual')}>View All Packages</Link></div>
-      <div className="rail" style={{ '--cw': '250px' }}>{list.map(p => { const h = PATHS.pkg(p.id); return <div key={p.id} className="sp-card"><Link className="p-img" href={h}><img loading="lazy" src={img(p.img)} alt={p.title} decoding="async" /><span className="badge">{p.n}N/{p.n + 1}D</span></Link><h4><Link href={h}>{p.title}</Link></h4><span className="muted">From {inr(p.price)}</span><Link className="link-arrow" href={h}>BOOK NOW {I.arrow}</Link></div>; })}</div>
+      <div className="rail" style={{ '--cw': '250px' }}>{list.map(p => { const h = PATHS.pkg(p.id); return <div key={p.id} className="sp-card"><Link className="p-img" href={h}><img loading="lazy" src={img(p.img)} alt={p.title} decoding="async" /><span className="badge">{p.n}N/{p.n + 1}D</span>{p.partner ? <span className="pk-tp">{I.users} Trip Partner available</span> : null}</Link><h4><Link href={h}>{p.title}</Link></h4><span className="muted">From {inr(p.price)}</span><Link className="link-arrow" href={h}>BOOK NOW {I.arrow}</Link></div>; })}</div>
     </div></div></section>
   );
 }
@@ -186,7 +187,7 @@ export function Specialists({ S }) {
 /* ---------- reasons ---------- */
 export function Reasons() {
   const r = [
-    ['solo', 'Solo is safe.', 'Verified travel partners, women-only departures and a 24×7 helpline. Pack your bag and go — no need to wait for anyone.'],
+    ['solo', 'Solo is safe.', 'Find a travel partner on fixed-date trips, women-only departures and a 24×7 helpline. Pack your bag and go — no need to wait for anyone.'],
     ['flag', 'We are the green flag.', 'Hotels and drivers we have used before, licensed vehicles and trained guides for a safe, comfortable trip.'],
     ['captain', 'Trip captains who care.', 'On group departures a TripPartner captain travels with you — part guide, part friend, full-time problem solver.'],
     ['kebab', 'No kebab mein haddi.', 'No middlemen and no hidden fees. Itemised quotes, direct bookings and one expert for your whole trip.'],

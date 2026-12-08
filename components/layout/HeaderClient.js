@@ -8,6 +8,7 @@ import { img, inr, waLink } from '@/lib/format';
 import { PATHS, VIEW_PATHS } from '@/lib/routes';
 import { useUI } from '@/components/providers/UIProvider';
 import { useWishlist, useRecent, useSite } from '@/lib/client/hooks';
+import { useMe, logout } from '@/lib/client/account';
 import { CopyButton } from '@/components/ui/buttons';
 import { EnquireButton } from '@/components/ui/LeadForm';
 import Suggest from '@/components/ui/Suggest';
@@ -40,18 +41,21 @@ export function ExpertButton({ CONFIG }) {
 
 /* account drop-down */
 export function AccountMenu() {
-  const ui = useUI(), [open, setOpen] = useState(false), ref = useRef(null);
+  const ui = useUI(), [open, setOpen] = useState(false), ref = useRef(null), { customer: me } = useMe();
   useEffect(() => { const off = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }; document.addEventListener('click', off); return () => document.removeEventListener('click', off); }, []);
+  const initial = me ? (me.name || me.phone || me.email || 'tp').trim().charAt(0).toUpperCase() : 'tp';
+  const out = async () => { setOpen(false); try { await logout(); ui.toast('You are logged out'); } catch (e) { ui.toast(e.message); } };
   return (
-    <div className={'bb-acc' + (open ? ' open' : '')} ref={ref}><button type="button" className="bb-ico bb-me" aria-haspopup="true" aria-expanded={open ? 'true' : 'false'} onClick={e => { e.stopPropagation(); setOpen(o => !o); }}><span className="bb-ring me"><span className="ico-me">tp</span></span><em>Account</em></button>
+    <div className={'bb-acc' + (open ? ' open' : '')} ref={ref}><button type="button" className="bb-ico bb-me" aria-haspopup="true" aria-expanded={open ? 'true' : 'false'} onClick={e => { e.stopPropagation(); setOpen(o => !o); }}><span className="bb-ring me"><span className="ico-me">{initial}</span></span><em>{me ? (me.name ? me.name.split(' ')[0] : 'Account') : 'Account'}</em></button>
       <div className="acc-menu" role="menu" onClick={e => { if (e.target.closest('a,[data-login]')) setOpen(false); }}>
-        <div className="am-h"><span className="ico-me">tp</span><div><b>Welcome, traveller</b><small>Login to sync trips across devices</small></div></div>
-        <button type="button" className="btn btn-o btn-sm" data-login style={{ width: '100%' }} onClick={() => ui.open('login')}>Login / Sign up</button>
+        {me ? <div className="am-h"><span className="ico-me">{initial}</span><div><b>{me.name ? `Hi, ${me.name.split(' ')[0]}` : 'Welcome back'}</b><small>{me.phone ? `+91 ${me.phone}` : me.email}</small></div></div>
+          : <><div className="am-h"><span className="ico-me">tp</span><div><b>Welcome, traveller</b><small>Login to sync trips across devices</small></div></div>
+            <button type="button" className="btn btn-o btn-sm" data-login style={{ width: '100%' }} onClick={() => ui.open('login')}>Login / Sign up</button></>}
         <Link href={VIEW_PATHS.account} role="menuitem">{I.bag}My Trips &amp; bookings</Link>
         <Link href={VIEW_PATHS.wishlist} role="menuitem">{I.heart}Wishlist</Link>
         <Link href={VIEW_PATHS.compare} role="menuitem">{I.star}Compare packages</Link>
-        <Link href={VIEW_PATHS['partner-requests']} role="menuitem">{I.users}Travel Partner requests</Link>
         <button type="button" role="menuitem" data-theme-btn-row onClick={ui.theme.toggle}>{I.moon}Dark / light mode</button>
+        {me ? <button type="button" role="menuitem" onClick={out}>{I.arrow}Log out</button> : null}
       </div></div>
   );
 }
@@ -130,22 +134,3 @@ export function MegaTabs({ id, groups, allHref, allLabel, promo, placesCount }) 
   );
 }
 
-/* quick partner search inside the Travel Partner mega menu */
-export function PartnerMegaForm({ dests, months }) {
-  const router = useRouter();
-  const onSubmit = e => {
-    e.preventDefault(); const fm = e.currentTarget, p = new URLSearchParams();
-    const d = fm.querySelector('#mp2-d').value, m = fm.querySelector('#mp2-m').value, g = (fm.querySelector('input[name=mp2g]:checked') || {}).value;
-    if (d) p.set('d', d); if (m) p.set('m', m); if (g && g !== 'Anyone') p.set('g', g);
-    router.push(VIEW_PATHS.partner + (p.toString() ? '?' + p : ''));
-  };
-  return (
-    <form className="mp2-search" onSubmit={onSubmit}>
-      <span className="mp2-t">{I.users}<b>Find a travel partner</b></span>
-      <label className="sr" htmlFor="mp2-d">Destination</label><select id="mp2-d"><option value="">Any destination</option>{dests.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-      <label className="sr" htmlFor="mp2-m">Month</label><select id="mp2-m"><option value="">Any month</option>{months.map(m => <option key={m}>{m}</option>)}</select>
-      <span className="mp2-g" role="group" aria-label="Looking for">{[['Anyone', 'Anyone'], ['Female', 'Women'], ['Male', 'Men']].map(([v, l], i) => <label key={v}><input type="radio" name="mp2g" value={v} defaultChecked={!i} /><span>{l}</span></label>)}</span>
-      <button className="btn btn-o btn-sm" type="submit">{I.search} Search</button>
-    </form>
-  );
-}

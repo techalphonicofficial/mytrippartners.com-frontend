@@ -17,7 +17,7 @@ function normUrl(v, S) {
   if (u.startsWith('/#')) u = u.slice(1);
   if (u.startsWith('#')) { const p = hashToPath(u, S); if (p) return p; return u; }
   if (/^(img|video)\//.test(u)) u = '/' + u;
-  /* filter presets that used to be data-* hooks are query strings now (/travel-partner/?g=Female) */
+  /* filter presets that used to be data-* hooks are query strings now (e.g. ?g=Female) */
   if (u.startsWith('/') && u.includes('?')) u = u.slice(0, u.indexOf('?'));
   return u;
 }

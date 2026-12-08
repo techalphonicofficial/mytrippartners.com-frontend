@@ -32,8 +32,5 @@ export async function manifest(site) {
   Object.keys(M.STATIC).forEach(k => v(`/${k}/`, k, 'editorial'));
   ['kashmir-paradise', 'goa-fun', 'chardham-yatra', 'fx-goa-nye', 'wk-rishikesh'].filter(id => M.PKG.some(p => p.id === id)).forEach(id => v(`/book/${id}/`, `book-${id}`, 'booking'));
   v('/my-trips/', 'account', 'booking'); v('/pay/', 'pay', 'booking');
-  v('/travel-partner/', 'partner', 'partner'); v('/travel-partner/create/', 'partner-create', 'partner'); v('/travel-partner/book/', 'partner-book', 'partner');
-  v('/travel-partner/requests/', 'partner-requests', 'partner'); v('/travel-partner/safety/', 'partner-safety', 'partner');
-  M.BUDDIES.forEach(b => v(`/travel-partner/profile/${b.id}/`, `buddy-${b.id}`, 'partner'));
   return out;
 }

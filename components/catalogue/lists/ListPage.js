@@ -9,7 +9,7 @@ import PhGal from './PhGal';
 import ListClient from './ListClient';
 
 /* what the list needs per package (keeps the client payload small) */
-export const slimPkg = (S, p) => ({ id: p.id, title: p.title, img: p.img, n: p.n, price: p.price, tag: p.tag || '', route: p.route, themes: p.themes, type: (S.D(p.dest) || {}).type || '' });
+export const slimPkg = (S, p) => ({ id: p.id, title: p.title, img: p.img, n: p.n, price: p.price, tag: p.tag || '', route: p.route, themes: p.themes, type: (S.D(p.dest) || {}).type || '', ...(p.partner ? { partner: true } : {}) });
 export const contactOf = C => ({ phone: C.phone, email: C.email, whatsapp: C.whatsapp });
 
 export default async function ListPage({ title, lead, img: im, crumbs, items, eyebrow, filters = true, afterHero = null, listKey }) {
