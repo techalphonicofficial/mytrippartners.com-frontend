@@ -2,17 +2,18 @@
 /* Partner Trips list (/partner-trips/): upcoming fixed departures where Trip Partner is on. First render from the
    site model (trips: departures joined with their package), then live seats from GET /api/public/departures.
    Filters: India / International, destination, month; sort by date, price or seats left.
-   Counts of travellers open for a partner come with the Trip Partner pool (Phase 3); until then every card
-   invites the customer to be the first. */
+   Each card shows the real count of travellers open for a partner on that date (Notify me when nobody is yet). */
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { I, withProps } from '@/components/icons';
 import { img, inr, wkday } from '@/lib/format';
 import { PATHS } from '@/lib/routes';
 import { useLiveDepartures, depRange, depFrom, depChip, depBookable } from '@/lib/booking/departures';
+import { usePartnerCounts } from '@/lib/client/partner';
+import PartnerCount from './PartnerCount';
 
 const sm = ico => withProps(ico, { width: '15', height: '15', style: { verticalAlign: '-2px', flex: 'none' } });
-const CAL = sm(I.cal), USERS = sm(I.users);
+const CAL = sm(I.cal);
 const monthKey = d => d.slice(0, 7);
 const monthName = k => new Date(k + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 const SORTS = [['date', 'Soonest first'], ['price', 'Price: low to high'], ['seats', 'Most seats left']];
@@ -21,6 +22,7 @@ const TYPES = [['all', 'All trips'], ['india', 'India'], ['intl', 'International
 /* trips: [{ id, pkg, date, end, prices, partner, open, title, img, n, route, dest, destName, type }] */
 export default function PartnerTrips({ trips }) {
   const { list, live } = useLiveDepartures('', trips);
+  const pc = usePartnerCounts('');
   const [type, setType] = useState('all'), [dest, setDest] = useState(''), [month, setMonth] = useState(''), [sort, setSort] = useState('date');
   const info = useMemo(() => new Map(trips.map(t => [t.pkg, t])), [trips]);
   /* live rows keep only Trip Partner departures of packages known to this page, with the package details */
@@ -48,7 +50,8 @@ export default function PartnerTrips({ trips }) {
               <div className="p-body"><div className="tags"><span>{r.destName}</span><span className={cls ? `stat ${cls}` : 'stat'}>{chip}</span></div>
                 <h3><Link href={href}>{r.title}</Link></h3>
                 <div className="route-t">{CAL} {depRange(r)} · {wkday(r.date)}</div>
-                <p className="muted" style={{ fontSize: '13px', margin: '8px 0 0' }}>{live && r.seats && ok ? <><b className="num">{r.left}</b> of {r.seats} seats left · </> : null}{USERS} Be the first to look for a partner on this date</p>
+                <p className="muted" style={{ fontSize: '13px', margin: '8px 0 0' }}>{live && r.seats && ok ? <><b className="num">{r.left}</b> of {r.seats} seats left</> : null}</p>
+                <PartnerCount dep={r.id} o={pc.counts[r.id]} teaser={pc.teaser} onChange={pc.reload} style={{ display: 'block', marginTop: '4px', fontSize: '13px' }} />
                 <div className="p-foot"><div><small>From</small><span className="price">{fp ? inr(fp) : '—'}</span><small>per person</small></div>
                   {ok ? <Link className="btn btn-o btn-sm" href={`${PATHS.book(r.pkg)}?d=${encodeURIComponent(r.id)}`}>Book seat</Link> : <Link className="link-arrow" href={href}>VIEW {I.arrow}</Link>}</div></div></article>
           );

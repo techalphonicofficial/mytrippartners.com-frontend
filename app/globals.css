@@ -2615,3 +2615,26 @@ a.chipx:hover{background:var(--blue);color:var(--c-white)}
 :root[data-theme="dark"] .otp-test{background:var(--orange-soft)}
 :root[data-theme="dark"] .stat.warn{background:var(--orange-soft)}:root[data-theme="dark"] .stat.off{background:var(--surface-2)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stat.warn{background:var(--orange-soft)}:root:not([data-theme="light"]) .stat.off{background:var(--surface-2)}}
+
+/* Trip Partner: find your partner page (/my-trips/partner/<ref>/) */
+.tp-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:10px;align-content:start}
+.tp-top{display:flex;gap:12px;align-items:center}.tp-top small{display:block}
+.tp-av{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none;background:var(--surface-2)}
+.tp-av-x{display:grid;place-items:center;font-weight:800;font-size:22px;color:var(--blue);background:var(--blue-soft)}
+.tp-name{font-size:16px}
+.tp-bio{margin:0;font-size:14px;color:var(--ink)}
+.tp-facts{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px;color:var(--muted)}.tp-facts b{color:var(--ink);font-weight:600;margin-right:6px}
+.tp-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:6px;border-top:1px dashed var(--line)}
+.tp-offer{margin:0;width:100%;font-size:13px;font-weight:600;color:var(--green)}
+.tp-warn{background:var(--orange-soft);border-radius:var(--r-sm);padding:10px 14px;font-size:13.5px;margin:0}.tp-warn ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+.tp-photo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tp-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13.5px}
+.tp-h{font-size:20px;margin:0 0 12px;display:flex;gap:8px;align-items:center}.tp-h .num{font-size:13px;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:2px 9px}
+.tp-h-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.tp-matched{border-left:4px solid var(--green)}
+.tp-chat{max-height:360px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--surface-2);border-radius:var(--r-sm)}
+.tp-msg{max-width:80%;align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:8px 12px;display:grid;gap:2px;font-size:14px}
+.tp-msg small{font-size:11px;color:var(--muted)}
+.tp-msg.me{align-self:flex-end;background:var(--blue);color:var(--c-white);border-color:var(--blue);border-radius:14px 14px 4px 14px}.tp-msg.me small{color:var(--c-white-a85)}
+.tp-chat-box .pchips button{font-size:13px;padding:6px 12px}
+.box .err{color:var(--red);font-size:12.5px}

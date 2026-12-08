@@ -16,6 +16,8 @@ import { DB, refNo } from '@/lib/client/storage';
 import { get, post, send } from '@/lib/client/api';
 import { useMounted } from '@/lib/client/hooks';
 import { useMe } from '@/lib/client/account';
+import { usePartnerCounts, partnerPath } from '@/lib/client/partner';
+import PartnerCount from '@/components/partner/PartnerCount';
 import { addonList, bkCalc, bkValidate, couponCheck, newBooking, minDeparture, CITIES, HOTELS, HOTEL_LABEL, PAY_METHODS, LIMITS, SHARING, SHARING_LABEL } from '@/lib/booking/calc';
 import StatusTrack from './StatusTrack';
 
@@ -80,6 +82,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
   useEffect(() => { if (!done) saved = s; }, [s, done]);
   /* logged-in customer: fill empty contact fields from the account (the booking then shows in their My Trips) */
   const { customer } = useMe();
+  const pc = usePartnerCounts(p.id); /* open-for-partner counts per departure (before payment) */
   useEffect(() => {
     if (!customer) return;
     setS(v => ({ ...v, name: v.name || customer.name || '', phone: v.phone || customer.phone || '', email: v.email || customer.email || '' }));
@@ -104,7 +107,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
   const upd = patch => setS(v => ({ ...v, ...patch }));
   const field = k => e => upd({ [k]: e.target.value });
   const maxAdults = dep && live && dep.seats ? Math.max(1, Math.min(LIMITS.ad[1], dep.left)) : LIMITS.ad[1];
-  const onStep = (k, d) => { const lim = LIMITS[k], hi = k === 'ad' ? maxAdults : lim[1]; setErr(''); upd({ [k]: Math.max(lim[0], Math.min(hi, s[k] + d)) }); };
+  const onStep = (k, d) => { if (k === 'ad' && s.partner) return; const lim = LIMITS[k], hi = k === 'ad' ? maxAdults : lim[1]; setErr(''); upd({ [k]: Math.max(lim[0], Math.min(hi, s[k] + d)) }); };
   const trimmed = v => ({ ...v, date: v.date.trim(), name: v.name.trim(), phone: v.phone.trim(), email: v.email.trim(), names: v.names.trim(), notes: v.notes.trim() });
   const goStep = dir => {
     const cur = trimmed(s);
@@ -119,7 +122,11 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
   };
   const couponDesc = K => { const sv = serverCoupons[K]; return (sv && sv.ok ? sv.desc || sv.pct + '% off' : (CONFIG.coupons[K] || {}).desc) || ''; };
   const firstSharing = d => (SHARING.find(([k]) => (d.prices || {})[k]) || [''])[0];
-  const pickDep = d => { setErr(''); upd({ dep: d.id, date: d.date, sharing: (d.prices || {})[s.sharing] ? s.sharing : firstSharing(d), ch: 0, inf: 0, ad: d.seats && live ? Math.min(s.ad, Math.max(1, d.left)) : s.ad }); };
+  const pickDep = d => {
+    setErr('');
+    const partner = !!s.partner && !!d.partner && !!(d.prices || {}).double; /* still looking for a partner on the new date? */
+    upd({ dep: d.id, date: d.date, partner, sharing: partner ? 'double' : (d.prices || {})[s.sharing] ? s.sharing : firstSharing(d), ch: 0, inf: 0, ad: partner ? 1 : d.seats && live ? Math.min(s.ad, Math.max(1, d.left)) : s.ad });
+  };
 
   const applyCoupon = async () => {
     const K = code.trim().toUpperCase();
@@ -145,7 +152,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
       /* the server holds the seats and sets the price: wait for it (no offline outbox — the seats must be confirmed) */
       setBusy(true); setErr('');
       try {
-        const r = await post('/bookings', { ...body, dep: dep.id, sharing: cur.sharing });
+        const r = await post('/bookings', { ...body, dep: dep.id, sharing: cur.sharing, partnerWanted: !!(cur.partner && dep.partner) });
         Object.assign(b, { ref: r.ref, total: r.total, adv: r.adv, coupon: r.coupon || '', dep: dep.id, sharing: cur.sharing, end: dep.end || '', holdUntil: r.holdUntil, srv: true });
       } catch (e) {
         setBusy(false);
@@ -160,7 +167,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
       txt = `Hi TripPartner, booking request ${ref}\n${p.title}\nDeparture: ${fmtDate(cur.date)} from ${cur.from}\nTravellers: ${cur.ad}A ${cur.ch}C ${cur.inf}I · ${HOTEL_LABEL[cur.hotel]} hotels\nEst. total: ${inr(c.total)} · Advance: ${inr(c.adv)}\nName: ${cur.name} · ${cur.phone}`;
     }
     DB.addBooking(b);
-    saved = null; setS(cur); setDone({ ref: b.ref, adv: b.adv, txt, holdUntil: b.holdUntil || null, dep: !!dep });
+    saved = null; setS(cur); setDone({ ref: b.ref, adv: b.adv, txt, holdUntil: b.holdUntil || null, dep: !!dep, partner: !!(dep && cur.partner && dep.partner) });
   };
 
   const c = bkCalc(p, intl, s, set, dep);
@@ -176,21 +183,31 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
           ? <p className="muted">Your seats are held{done.holdUntil ? <> until <b>{timeOf(done.holdUntil)}</b></> : null}. Pay the {inr(done.adv)} advance and upload the payment proof before then to keep them — after that the seats go back on sale.</p>
           : <p className="muted">Your trip expert will confirm hotels and send a secure payment link for the {inr(done.adv)} advance. Nothing has been charged yet.</p>}
         <StatusTrack n={1} />
+        {done.partner ? <div className="box" style={{ textAlign: 'left' }}><b>Next: find your travel partner</b><p className="muted" style={{ margin: '6px 0 10px', fontSize: '13.5px' }}>Once your advance is paid, create your partner profile and meet the travellers on this date who are looking for a partner. You choose — a match is final once you both accept.</p><Link className="btn btn-ghost btn-sm" href={partnerPath(done.ref)}>Open Trip Partner {I.arrow}</Link></div> : null}
         <div className="py-cta"><p><b>Want to lock your seats now?</b> Pay the advance by UPI or bank transfer and upload the payment proof — our team verifies it within {CONFIG.payTat}.</p><Link className="btn btn-o" href={PATHS.pay(done.ref)}>{I.wallet} Pay advance &amp; upload proof</Link></div>
         <div className="pl-nav" style={{ justifyContent: 'center' }}><Link className="btn btn-o" href={VIEW_PATHS.account}>View in My Trips</Link><a className="btn btn-wa" href={waLink(CONFIG, done.txt)} target="_blank" rel="noopener">{I.wa} Share on WhatsApp</a></div></div>
     );
   } else if (s.step === 0 && depMode) {
     const offered = dep ? SHARING.filter(([k]) => (dep.prices || {})[k]) : [];
+    /* solo traveller looking for a partner: double sharing, one adult; suggest a date with more travellers open */
+    const cnt = id => ((pc.counts || {})[id] || {}).open || 0;
+    const better = dep && s.partner ? list.filter(x => x.id !== dep.id && x.partner && (live ? x.bookable : x.open) && (x.prices || {}).double && cnt(x.id) > cnt(dep.id)).sort((a, b) => cnt(b.id) - cnt(a.id))[0] : null;
+    const partnerBox = dep && dep.partner && (dep.prices || {}).double ? (
+      <div style={{ marginTop: '14px' }}><label className="ropt" id="bk-partner"><input type="checkbox" checked={!!s.partner} onChange={e => { setErr(''); upd(e.target.checked ? { partner: true, ad: 1, sharing: 'double' } : { partner: false }); }} />
+        <span><b>I am travelling solo — find me a travel partner</b><small>Double sharing with a traveller you choose on this date. After paying the advance you create a profile and send or accept requests. A match is final; contact details are never shared.</small></span></label>
+        {better ? <p className="muted" style={{ fontSize: '13px', margin: '8px 2px 0' }}>More travellers are open for a partner on <b>{range(better)}</b> ({cnt(better.id)}). <button type="button" className="link-arrow" style={{ background: 'none', border: 0, padding: 0, fontSize: 'inherit' }} onClick={() => pickDep(better)}>Switch to that date</button></p> : null}</div>
+    ) : null;
     body = (
       <><h2>Choose your departure</h2><p className="muted" style={{ margin: '-4px 0 14px' }}>This trip runs on fixed group dates. Seats left are updated live.</p>
         <div className="ropts" id="bk-deps">{list.map(d => {
           const ok = live ? d.bookable : d.open, fp = fromPrice(d);
           return (
             <label className="ropt" key={d.id} style={ok ? undefined : { opacity: .55, cursor: 'not-allowed' }}><input type="radio" name="bk-dep" value={d.id} checked={s.dep === d.id} disabled={!ok} onChange={() => pickDep(d)} />
-              <span><b>{range(d)}</b><small>{seatNote(d, live)}{fp ? ` · from ${inr(fp)}` : ''}</small>{d.partner && ok ? <small style={{ color: 'var(--blue)', fontWeight: 600 }}>Trip Partner available</small> : null}</span></label>
+              <span><b>{range(d)}</b><small>{seatNote(d, live)}{fp ? ` · from ${inr(fp)}` : ''}</small>{d.partner && ok ? <PartnerCount dep={d.id} o={pc.counts[d.id]} teaser={pc.teaser} onChange={pc.reload} /> : null}</span></label>
           );
         })}</div>
-        {dep ? <><p className="pl-l">Room sharing</p><div className="ropts" id="bk-sharing">{offered.map(([k, t, x]) => <label className="ropt" key={k}><input type="radio" name="bk-sharing" value={k} checked={s.sharing === k} onChange={() => upd({ sharing: k })} /><span><b>{t} · {inr(dep.prices[k])}</b><small>per person · {x}</small></span></label>)}</div></> : null}
+        {partnerBox}
+        {dep ? <><p className="pl-l">Room sharing</p><div className="ropts" id="bk-sharing">{offered.filter(([k]) => !s.partner || k === 'double').map(([k, t, x]) => <label className="ropt" key={k}><input type="radio" name="bk-sharing" value={k} checked={s.sharing === k} onChange={() => upd({ sharing: k })} /><span><b>{t} · {inr(dep.prices[k])}</b><small>per person · {x}</small></span></label>)}</div></> : null}
         <div className="form" style={{ marginTop: '14px' }}><label>Departing from<select id="bk-from" value={s.from} onChange={field('from')}>{CITIES.map(x => <option key={x}>{x}</option>)}</select></label></div>{nav(false, 'Continue')}</>
     );
   } else if (s.step === 0) {
@@ -203,7 +220,7 @@ export default function BookFlow({ p, intl, CONFIG, booking, deps = [], help }) 
     body = (
       <><h2>Who&apos;s travelling?</h2>
         {dep
-          ? <><Stepper k="ad" l="Travellers" sub="Adults 18+, one seat each" v={s.ad} onStep={onStep} /><p className="muted" style={{ fontSize: '13px' }}>{live && dep.seats ? `${dep.left} seat${dep.left === 1 ? '' : 's'} left on ${fmtDate(dep.date)}. ` : ''}Group departures are for adults. Travelling with children? <Link href={PATHS.pkg(p.id)} style={{ color: 'var(--blue)' }}>Send us an enquiry</Link> for a private trip.</p></>
+          ? <>{s.partner ? <div className="est-row"><span>Travellers<small className="muted" style={{ display: 'block', fontWeight: '500' }}>Solo, looking for a travel partner (double sharing)</small></span><output className="num"><b>1</b></output></div> : <Stepper k="ad" l="Travellers" sub="Adults 18+, one seat each" v={s.ad} onStep={onStep} />}<p className="muted" style={{ fontSize: '13px' }}>{live && dep.seats ? `${dep.left} seat${dep.left === 1 ? '' : 's'} left on ${fmtDate(dep.date)}. ` : ''}Group departures are for adults. Travelling with children? <Link href={PATHS.pkg(p.id)} style={{ color: 'var(--blue)' }}>Send us an enquiry</Link> for a private trip.</p></>
           : <><Stepper k="ad" l="Adults" sub="12+ years" v={s.ad} onStep={onStep} /><Stepper k="ch" l="Children" sub="5–11 years, with extra bed" v={s.ch} onStep={onStep} /><Stepper k="inf" l="Infants" sub="Under 5, no extra bed" v={s.inf} onStep={onStep} /></>}
         <div className="form" style={{ marginTop: '14px' }}><label>Lead traveller&apos;s full name (as on ID)<input id="bk-name" value={s.name} onChange={field('name')} autoComplete="name" /></label>
           <div className="row2"><label>Mobile number<input id="bk-phone" value={s.phone} onChange={field('phone')} inputMode="tel" autoComplete="tel" /></label><label>Email<input id="bk-email" type="email" value={s.email} onChange={field('email')} autoComplete="email" /></label></div>
